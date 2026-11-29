@@ -468,13 +468,21 @@ impl Workbench {
         let title: AnyElement = if all {
             div()
                 .flex()
+                .min_w_0()
                 .items_center()
                 .gap_1p5()
                 .child(Icon::new(IconName::Layers).small().text_color(colors.muted))
-                .child(div().text_sm().text_color(colors.text).child(notices::fill(
-                    strings.diff_files_count,
-                    &[("count", &doc.files_len().to_string())],
-                )))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_sm()
+                        .text_color(colors.text)
+                        .child(notices::fill(
+                            strings.diff_files_count,
+                            &[("count", &doc.files_len().to_string())],
+                        )),
+                )
                 .into_any_element()
         } else {
             div()
@@ -493,11 +501,16 @@ impl Workbench {
                 )
                 .into_any_element()
         };
+        // In a narrow group the buttons go to a second line, on the right,
+        // instead of over the title.
         let mut toolbar = div()
-            .h(px(36.))
+            .min_h(px(36.))
+            .py_0p5()
             .flex_none()
             .px_3()
             .flex()
+            .flex_wrap()
+            .justify_end()
             .items_center()
             .gap_1()
             .border_b_1()
@@ -505,7 +518,8 @@ impl Workbench {
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(150.))
+                    .overflow_hidden()
                     .flex()
                     .items_center()
                     .gap_2()

@@ -29,6 +29,25 @@ pub(super) const GRAPH_URI: &str = "keel-git-graph:";
 const PAGE: usize = 500;
 const ROW_HEIGHT: f32 = 26.;
 pub(super) const LANE_WIDTH: f32 = 14.;
+/// The description keeps at least this much room in a narrow tab: the
+/// date, the author and the hash give way first, with an ellipsis.
+const DESCRIPTION_MIN: f32 = 180.;
+
+/// The width of the graph's column: its lanes, and never less than its
+/// title needs.
+fn graph_column_width(lanes: usize) -> f32 {
+    (lanes as f32 * LANE_WIDTH + LANE_WIDTH).max(56.)
+}
+
+/// A column beside the description: its width, which it gives up when the
+/// tab is narrow.
+fn side_column(width: f32) -> gpui::Div {
+    div()
+        .flex_basis(px(width))
+        .flex_shrink(1.)
+        .min_w_0()
+        .overflow_hidden()
+}
 /// The hash of the row of changes not committed yet.
 const UNCOMMITTED: &str = "*";
 
@@ -430,7 +449,7 @@ impl Workbench {
                     .tooltip(strings.scm_refresh)
                     .on_click(cx.listener(|this, _, _, cx| this.reload_git_graph(cx))),
             );
-        let graph_width = tab.lanes as f32 * LANE_WIDTH + LANE_WIDTH;
+        let graph_width = graph_column_width(tab.lanes);
         let header = div()
             .h(px(24.))
             .flex_none()
@@ -448,23 +467,26 @@ impl Workbench {
                     .flex_none()
                     .child(strings.graph_column_graph),
             )
-            .child(div().flex_1().child(strings.graph_column_description))
             .child(
                 div()
-                    .w(px(130.))
-                    .flex_none()
+                    .flex_1()
+                    .min_w(px(DESCRIPTION_MIN))
+                    .truncate()
+                    .child(strings.graph_column_description),
+            )
+            .child(
+                side_column(130.)
+                    .truncate()
                     .child(strings.graph_column_date),
             )
             .child(
-                div()
-                    .w(px(130.))
-                    .flex_none()
+                side_column(130.)
+                    .truncate()
                     .child(strings.graph_column_author),
             )
             .child(
-                div()
-                    .w(px(70.))
-                    .flex_none()
+                side_column(70.)
+                    .truncate()
                     .child(strings.graph_column_commit),
             );
         let body: AnyElement = match &tab.error {
@@ -553,7 +575,7 @@ impl Workbench {
                 }
             },
         )
-        .w(px(lanes as f32 * LANE_WIDTH + LANE_WIDTH))
+        .w(px(graph_column_width(lanes)))
         .h_full()
         .flex_none();
         let lane = tab.rows.get(index).map_or(0, |row| row.color);
@@ -585,7 +607,8 @@ impl Workbench {
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(DESCRIPTION_MIN))
+                    .overflow_hidden()
                     .flex()
                     .items_center()
                     .gap_1()
@@ -604,9 +627,7 @@ impl Workbench {
                     ),
             )
             .child(
-                div()
-                    .w(px(130.))
-                    .flex_none()
+                side_column(130.)
                     .truncate()
                     .text_xs()
                     .text_color(colors.muted)
@@ -617,18 +638,15 @@ impl Workbench {
                     }),
             )
             .child(
-                div()
-                    .w(px(130.))
-                    .flex_none()
+                side_column(130.)
                     .truncate()
                     .text_xs()
                     .text_color(colors.muted)
                     .child(commit.author.clone()),
             )
             .child(
-                div()
-                    .w(px(70.))
-                    .flex_none()
+                side_column(70.)
+                    .truncate()
                     .text_xs()
                     .font_family(theme.mono_font_family.clone())
                     .text_color(colors.faint)
