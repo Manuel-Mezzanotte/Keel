@@ -1613,6 +1613,35 @@ mod tests {
         })
     }
 
+    /// Claude's adapter starts only when Claude is used: a window with the
+    /// panel in view, left alone for a minute, starts nothing.
+    #[gpui::test]
+    fn claude_does_not_start_by_itself(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        let path = std::path::absolute(project.path().join("booking.ts")).unwrap();
+        std::fs::write(&path, "const price = 90;\n").unwrap();
+        let document = Document::open(&path).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            Workbench::new(Some(document), test_settings(), None, window, cx)
+        });
+        view.update(cx, |view, cx| {
+            view.layout.agent = true;
+            cx.notify();
+        });
+        for _ in 0..60 {
+            cx.executor().advance_clock(Duration::from_secs(1));
+            cx.run_until_parked();
+        }
+        view.read_with(cx, |view, _| {
+            assert_eq!(view.agent_panel.status, AgentStatus::Off);
+            assert!(view.agent_panel.agent.is_none());
+        });
+    }
+
     #[gpui::test]
     fn files_claude_changed_are_marked_until_opened_and_drops_attach(cx: &mut TestAppContext) {
         cx.update(|cx| {

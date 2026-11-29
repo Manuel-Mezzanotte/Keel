@@ -659,9 +659,15 @@ fn shots() -> Vec<Shot> {
             let file = paths::data_dir().join("prezzi.ts");
             workbench.open_agent_change(&file, window, cx);
         }));
+        // The same with a narrow Claude panel: the buttons wrap, inside it.
+        shots.push(shot(name("claude-review-narrow"), |workbench, _, cx| {
+            workbench.agent_width = 280.;
+            cx.notify();
+        }));
         shots.push(shot(
             name("after-claude-review"),
             |workbench, window, cx| {
+                workbench.agent_width = super::claude_code::AGENT_WIDTH;
                 workbench.clear_agent_comments(cx);
                 let file = paths::data_dir().join("prezzi.ts");
                 workbench.accept_agent_change(&file, window, cx);

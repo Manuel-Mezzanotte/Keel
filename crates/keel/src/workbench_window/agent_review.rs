@@ -484,38 +484,46 @@ impl Workbench {
         let strings = self.strings();
         let theme = cx.theme();
         let (green, red) = (theme.success, theme.danger);
-        let header =
-            div()
-                .flex()
-                .items_center()
-                .gap_1()
-                .text_xs()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_color(colors.muted)
-                        .child(strings.agent_changes(changes.len())),
-                )
-                .child(
-                    Button::new("agent-reject-all")
-                        .ghost()
-                        .small()
-                        .label(strings.agent_reject_all)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.reject_all_agent_changes(window, cx)
-                        })),
-                )
-                .child(
-                    Button::new("agent-accept-all")
-                        .primary()
-                        .small()
-                        .label(strings.agent_accept_all)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.accept_all_agent_changes(window, cx)
-                        })),
-                );
+        // A narrow panel puts the two buttons on a line of their own.
+        let header = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_1()
+            .text_xs()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(110.))
+                    .truncate()
+                    .text_color(colors.muted)
+                    .child(strings.agent_changes(changes.len())),
+            )
+            .child(
+                div()
+                    .ml_auto()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        Button::new("agent-reject-all")
+                            .ghost()
+                            .small()
+                            .label(strings.agent_reject_all)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.reject_all_agent_changes(window, cx)
+                            })),
+                    )
+                    .child(
+                        Button::new("agent-accept-all")
+                            .primary()
+                            .small()
+                            .label(strings.agent_accept_all)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.accept_all_agent_changes(window, cx)
+                            })),
+                    ),
+            );
         let comments = (!self.agent_panel.review.is_empty()).then(|| {
             div()
                 .flex()
@@ -699,24 +707,15 @@ impl Workbench {
                 ],
             )
         });
-        let toolbar = div()
-            .h(px(34.))
-            .flex_none()
-            .px_3()
+        // In a narrow group the buttons go to a second line, on the right,
+        // instead of past the edge.
+        let controls = div()
+            .ml_auto()
             .flex()
+            .flex_wrap()
             .items_center()
+            .justify_end()
             .gap_1()
-            .border_b_1()
-            .border_color(colors.border)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_xs()
-                    .text_color(colors.muted)
-                    .child(format!("{} · {}", strings.agent_change_of_claude, tab.path)),
-            )
             .when(!self.agent_panel.review.is_empty(), |toolbar| {
                 toolbar.child(self.render_agent_comments_bar("agent-tab", true, colors, cx))
             })
@@ -791,6 +790,27 @@ impl Workbench {
                             })),
                     )
             });
+        let toolbar = div()
+            .min_h(px(34.))
+            .py_1()
+            .flex_none()
+            .px_3()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_1()
+            .border_b_1()
+            .border_color(colors.border)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(140.))
+                    .truncate()
+                    .text_xs()
+                    .text_color(colors.muted)
+                    .child(format!("{} · {}", strings.agent_change_of_claude, tab.path)),
+            )
+            .child(controls);
         div()
             .size_full()
             .flex()
