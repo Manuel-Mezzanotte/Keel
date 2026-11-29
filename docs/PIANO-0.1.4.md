@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **proposta**, da approvare. Niente parte senza il via dell'autore.*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. Il lavoro parte col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -30,7 +30,7 @@ I pesi sono quelli di `IDEE.md`: *piccolo* (un giorno o meno), *medio* (qualche 
 
 ## In breve
 
-Quest'anno tutti gli editor hanno lavorato sulla stessa cosa: **più agenti che lavorano insieme, ognuno nel suo worktree, e un modo serio di rivedere quello che hanno fatto.** Keel ha già il pannello di Claude, le modifiche file per file e da ieri i commenti sulle righe; gli manca il passo dopo. La 0.1.4 lo propone, insieme a un aggiornamento delle fondamenta (motore grafico e adattatore), alla pagina web che parla con Claude e a qualche cosa di Git e GitHub utile tutti i giorni.
+Quest'anno tutti gli editor hanno lavorato sulla stessa cosa: **più agenti che lavorano insieme, ognuno nel suo worktree, e un modo serio di rivedere quello che hanno fatto.** Keel ha già il pannello di Claude, le modifiche file per file e da ieri i commenti sulle righe; gli manca il passo dopo. La 0.1.4 lo propone, insieme a un aggiornamento delle fondamenta (motore grafico e adattatore), alla pagina web che parla con Claude e, chiesto dall'autore il 29 novembre, a un file di stile suo che cambia tutta l'interfaccia e vince sempre.
 
 | # | Cosa | Peso | Da dove |
 |---|---|---|---|
@@ -39,12 +39,13 @@ Quest'anno tutti gli editor hanno lavorato sulla stessa cosa: **più agenti che 
 | 3 | L'adattatore nuovo e quello che porta | medio | `claude-agent-acp` 0.108–0.113, Claude Code 2.1.33x |
 | 4 | Le piccole cose del pannello | piccolo ciascuna | estensione di Claude Code, Cursor, app desktop |
 | 5 | Claude e la pagina del progetto | medio | Cursor (Design Mode), app desktop di Claude Code, VS Code 1.147 |
-| 6 | Git e GitHub: worktree, conflitti con Claude, le azioni di GitHub | medio | IntelliJ 2026.3, Claude Code 2.1.331, app desktop |
+| 6 | Git e GitHub: worktree, conflitti con Claude, le azioni di GitHub — **alla 0.1.5**, tranne i worktree | medio | IntelliJ 2026.3, Claude Code 2.1.331, app desktop |
 | 7 | Il motore aggiornato: GPUI Kit 0.11 e `gpui-pre` 0.3.14 | medio | GPUI Kit, GPUI |
-| 8 | Diagrammi Mermaid e formule nell'anteprima Markdown | medio | Markdown Preview Enhanced (lo usa l'autore in Cursor), VS Code |
+| 8 | Diagrammi Mermaid e formule nell'anteprima Markdown — **alla 0.1.5** | medio | Markdown Preview Enhanced (lo usa l'autore in Cursor), VS Code |
 | 9 | Difetti, misure, documenti e sito | piccolo ciascuna | la 0.1.3, `IDEE.md` |
+| 10 | Lo stile personale: un `style.css` che cambia tutta l'interfaccia e vince sempre | grande | richiesta dell'autore, `userChrome.css` di Firefox, le mod di Zen |
 
-Il punto 1 è il più grande e il più importante. Se la 0.1.4 deve uscire presto, i punti 6 e 8 possono passare alla 0.1.5 senza toccare il resto. 🔸
+I punti 1 e 10 sono i più grandi. Per tenere la 0.1.4 in tempi ragionevoli, i punti 6 e 8 passano alla 0.1.5 (deciso il 29 novembre); dal punto 6 restano nella 0.1.4 solo i worktree della vista Git, che servono al punto 1.
 
 ---
 
@@ -161,6 +162,8 @@ Il punto 1 è il più grande e il più importante. Se la 0.1.4 deve uscire prest
 
 ## 6. Git e GitHub
 
+*Passa alla 0.1.5 (29 novembre), tranne i worktree della vista Git, che restano nella 0.1.4 con il punto 1.*
+
 - **I worktree nella vista Git:** una sezione con l'elenco, e crea, apri, togli. Copia la configurazione locale del progetto nel worktree nuovo, come IntelliJ 2026.3. Serve anche al punto 1.
 - **«Risolvi con Claude»** nella scheda dei conflitti: Claude riceve i file in conflitto e li risolve, e tu rivedi il risultato prima di salvare. L'estensione lo ha dalla 2.1.331, JetBrains Air ha un flusso uguale. 🔸 L'editor dei conflitti a tre colonne (`IDEE.md`, punto 8) resta per dopo.
 - **Le azioni di GitHub:**
@@ -198,6 +201,8 @@ L'ordine sicuro è in due passi: prima la 0.10 (stesso `gpui-pre`), poi la 0.11 
 
 ## 8. Diagrammi Mermaid e formule nell'anteprima Markdown
 
+*Passa alla 0.1.5 (29 novembre). La strada scelta per quando arriverà è la proposta qui sotto.*
+
 **Oggi.** L'anteprima Markdown di Keel è disegnata da Keel e non sa disegnare i diagrammi ` ```mermaid ` né le formule `$…$`. In Cursor l'autore usa Markdown Preview Enhanced proprio per questo.
 
 **Domani:** i diagrammi e le formule compaiono nell'anteprima, con lo zoom sul diagramma. Lo fanno VS Code dalla 1.146 e Zed dalla 1.16.
@@ -226,34 +231,94 @@ L'ordine sicuro è in due passi: prima la 0.10 (stesso `gpui-pre`), poi la 0.11 
 
 ---
 
-## L'ordine proposto
+## 10. Lo stile personale
 
-Una sottofase alla volta, ognuna chiusa da test automatici, foto di `scripts/snapshots.sh`, le prove a mano per l'autore e un commit su `develop`.
+**La richiesta dell'autore (29 novembre).** Un file suo che cambia a piacere tutta l'interfaccia di Keel, e che vince sempre: anche quando una versione nuova di Keel cambia i pezzi che il file tocca, resta l'aspetto scelto dall'utente. Il progetto era già in `HANDOFF.md`; qui diventa un punto della 0.1.4.
+
+**Il file:** `style.css`, nella cartella dei dati di Keel accanto a `settings.json`, aperto con il comando «Apri il mio stile».
+
+**Perché CSS e non JSON** (scelto il 29 novembre):
+- ha gli stati (`.tab.active`, `:hover`), che in JSON diventerebbero una chiave in più ciascuno;
+- è corto, si commenta, e lo conosce chi lavora sul web: le mod di Zen, il browser dell'autore, sono CSS;
+- il JSON resta per i soli colori, come `workbench.colorCustomizations` di VS Code, che Keel legge già. Il CSS vince anche su quello.
+
+**Un CSS scelto, non quello di un browser.** Keel non è un browser: legge un insieme di regole documentato, e lo suggerisce mentre si scrive.
+- *Selettori:* i nomi dei pezzi di Keel (`.sidebar`, `.tab`, `.statusbar`, `.claude .message`…), con gli stati (`.active`, `:hover`, `.focused`) e i discendenti.
+- *Proprietà:* colori, caratteri, dimensioni, spazi, angoli, bordi, ombre, trasparenze, `display: none` per i pezzi non essenziali, più qualcuna di Keel, come `floating` e la posizione della barra laterale.
+- *Un esempio:*
+
+  ```css
+  .sidebar { floating: off; border-radius: 0; box-shadow: none; }
+  .tab { height: 28px; }
+  .tab.active { border-bottom: 2px solid #5b8cff; }
+  .breadcrumbs { display: none; }
+  ```
+
+**Il file vince sempre:**
+- l'ordine è: valori di Keel, poi tema, poi `style.css`. Si applica prima che la finestra compaia, quindi non c'è mai un attimo con l'aspetto di base;
+- gli aggiornamenti non lo toccano: sta nella cartella dei dati, non dentro `Keel.app`;
+- i nomi dei pezzi sono stabili. Se una versione rinomina un pezzo, il nome vecchio continua a valere; se lo toglie, l'Output lo dice invece di ignorare la regola in silenzio. È l'unico limite: una regola non può valere su un pezzo che non esiste più;
+- un pezzo nuovo ha l'aspetto di base finché il file non lo cambia.
+
+**Per non chiudersi fuori:**
+- si applica appena si salva il file, come `settings.json`;
+- un errore indica la riga, e il resto del file continua a valere;
+- l'interruttore «Usa il mio stile» nelle Impostazioni lo spegne senza riavviare;
+- avviando con ⌥ premuto Keel parte senza lo stile;
+- editor, Impostazioni e palette non si possono nascondere.
+
+**Cosa resta fuori:**
+- quello che disegna macOS: barra dei menu, pallini della finestra, finestre di sistema;
+- i comportamenti: nel file non c'è codice che esegue azioni;
+- l'interno di alcuni controlli di gpui-component, dove si arriva solo a colori, misure e angoli.
+
+**Il lavoro vero:** circa 176 misure oggi sono scritte direttamente nel codice. Ogni pezzo diventa qualcosa con un nome, che prende le sue misure e i suoi colori da una tabella; il file cambia la tabella. Il CSS si legge con `cssparser`, la libreria di Firefox.
+
+**Tre fasi:**
+1. **il file:** lettura, precedenza, ricarica al salvataggio, errori con la riga, interruttore, avvio con ⌥; colori e caratteri;
+2. **le parti principali:** barra laterale, schede, barra di stato, pannello in basso, barra del titolo, editor, pannello di Claude;
+3. **il resto:** posizioni, pezzi da nascondere, una pagina in `docs` con tutti i nomi, i suggerimenti dei nomi mentre si scrive il file.
+
+**Prove:**
+- test con file di stile veri: giusti, con errori, con nomi vecchi e con nomi che non esistono;
+- le foto di `scripts/snapshots.sh` con uno stile di prova molto diverso da quello di serie;
+- la memoria e la CPU da fermo, che non devono salire.
+
+---
+
+## L'ordine
+
+Una sottofase alla volta, ognuna chiusa da test automatici, foto di `scripts/snapshots.sh`, le prove a mano per l'autore e un commit su `develop`. A ogni sottofase finita, le sue voci passano da «da fare» a «fatto» nei due changelog.
 
 1. **Le fondamenta:** i difetti della 0.1.3 (9), il motore aggiornato (7), l'adattatore nuovo (3). Vengono prima perché tutto il resto ci sta sopra.
-2. **Più chat insieme e i worktree** (1, e i worktree della vista Git del punto 6).
-3. **Rivedere e le piccole cose** (2, 4).
-4. **La pagina del progetto e il Markdown** (5, 8).
-5. **Git e GitHub** (il resto del 6).
-6. **L'uscita:** misure, documenti, sito, `CHANGELOG.md` e `docs/CHANGELOG.it.md`, poi il rilascio con `scripts/release.sh` (VPN accesa, il codice di verifica lo scrive l'autore), il push di `develop` e del tag quando lo chiede l'autore, e la pagina delle novità del sito.
+2. **Lo stile personale** (10), nelle sue tre fasi. Subito dopo il motore, perché tocca gli stessi pezzi; e così quello che arriva dopo, le chat insieme e la revisione, nasce già con i suoi nomi.
+3. **Più chat insieme e i worktree** (1, e i worktree della vista Git del punto 6).
+4. **Rivedere e le piccole cose** (2, 4).
+5. **La pagina del progetto** (5).
+6. **L'uscita:** misure, documenti, sito, `CHANGELOG.md` e `docs/CHANGELOG.it.md` con la data, poi il rilascio con `scripts/release.sh` (VPN accesa, il codice di verifica lo scrive l'autore), il push di `develop` e del tag quando lo chiede l'autore, e la pagina delle novità del sito.
 
-## Decisioni da prendere
+## Decisioni
 
-Le proposte di serie, da confermare col via (🔸 nel testo):
-- **worktree:** spento di serie per le chat nuove, con l'interruttore sotto il campo, nella cartella `.claude/worktrees` condivisa con Claude Code;
-- **Mermaid e formule:** l'anteprima resta di Keel, e solo i diagrammi e le formule passano da WebKit;
+Prese il 29 novembre, con il sì dell'autore alle scelte proposte:
+- **lo stile personale entra nella 0.1.4,** in CSS, con tutte e tre le fasi;
+- **i punti 6 e 8 passano alla 0.1.5,** tranne i worktree della vista Git;
+- **i worktree** sono spenti di serie per le chat nuove, con l'interruttore sotto il campo, nella cartella `.claude/worktrees` condivisa con Claude Code;
 - **Claude che usa la pagina da solo:** nella 0.1.5;
-- **l'editor dei conflitti a tre colonne:** dopo; nella 0.1.4 c'è «Risolvi con Claude»;
-- **se serve uscire prima:** i punti 6 e 8 passano alla 0.1.5.
+- **l'editor dei conflitti a tre colonne:** dopo;
+- **Mermaid e formule,** quando arriveranno: l'anteprima resta di Keel, e solo i diagrammi e le formule passano da WebKit.
 
-## Dopo la 0.1.4
+## Nella 0.1.5
+
+- **dal punto 6:** «Risolvi con Claude» nella scheda dei conflitti, e le azioni di GitHub (lo stato dei controlli, l'avviso a fine deploy, «Chiedi a Claude di sistemare»);
+- **il punto 8:** i diagrammi Mermaid e le formule nell'anteprima Markdown;
+- **Claude che usa la pagina da solo** (punto 5).
+
+## Dopo
 
 Restano in `IDEE.md`, e alcuni sono diventati più facili:
 - **i pannelli web delle estensioni** (webview): con WebKit dentro Keel dalla 0.1.3 si possono fare, e farebbero funzionare molte estensioni che oggi si fermano. È grande;
 - **pannelli e terminale in finestre loro:** la richiesta più votata di sempre su VS Code;
 - **VoiceOver**, dopo il motore nuovo (7);
-- **lo stile personale** (`style.css`), in `HANDOFF.md`;
-- **Claude che usa la pagina da solo** (5);
 - **l'editor dei conflitti a tre colonne;**
 - **Go e Swift**, i colori dal language server, il rebase interattivo, la copertura dei test nel margine.
 

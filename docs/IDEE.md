@@ -110,7 +110,7 @@ Le fonti sono in fondo. Niente qui è deciso: ogni voce parte solo col via dell'
 | Cosa | Chi ce l'ha | Peso |
 |---|---|---|
 | **VoiceOver**: GPUI parla con VoiceOver attraverso AccessKit, ma Keel non è mai stato provato così, e i tanti pulsanti con la sola icona (barra, pannelli, schede) non hanno un nome da leggere | VS Code, Xcode | grande |
-| **Lo stile personale (`style.css`)**, già proposto in `HANDOFF.md` 🔸 | Firefox, Zen | grande |
+| **Lo stile personale (`style.css`)**: nella 0.1.4 (deciso il 29 novembre, in CSS) | Firefox, Zen | grande |
 | **Barra degli strumenti personalizzabile** | Xcode 27 | medio |
 | **Un tema per progetto**, per riconoscere le finestre (da verificare: forse basta già `workbench.colorTheme` nelle impostazioni del progetto) | Xcode 27, VS Code con Peacock | piccolo |
 | **Profili** (impostazioni ed estensioni diverse per lavoro e per progetti personali) | VS Code | medio |

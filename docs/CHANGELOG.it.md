@@ -5,6 +5,90 @@ da solo: le novità che mostra nell'aggiornamento vengono da qui, più brevi.
 
 *In English: [CHANGELOG.md](../CHANGELOG.md).*
 
+## 0.1.4 — in lavorazione
+
+*Il piano, con il perché di ogni voce, è in [PIANO-0.1.4.md](PIANO-0.1.4.md).
+Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
+`develop`. All'uscita la sezione prende la data e gli stati spariscono.*
+
+### Claude
+
+- **Più chat di Claude insieme** (da fare): nella stessa finestra, ognuna
+  con il suo stato (lavora, aspetta te, finita da leggere). Si passa da una
+  all'altra senza fermare niente, e gli avvisi e il Dock dicono quale chat
+  aspetta te.
+- **Un worktree per chat, se lo vuoi** (da fare): l'interruttore «In un
+  worktree» sotto il campo, spento di serie. Il worktree sta in
+  `.claude/worktrees`, la stessa cartella di Claude Code, e riceve i file
+  elencati in `.worktreeinclude`, come `.env`. Dalla fascia sopra la chat:
+  le differenze, la pull request, le modifiche portate nel ramo, la
+  chiusura. I worktree compaiono anche nella vista Git.
+- **Rivedere meglio le modifiche** (da fare): accetta e rifiuta per blocco;
+  «visto» per file, come su GitHub; le modifiche di ogni turno sotto la
+  risposta; gli spazi da nascondere; «Fai rivedere a Claude», con i
+  problemi sotto le loro righe.
+- **L'adattatore nuovo** (da fare): l'uscita dei comandi mentre girano, il
+  prossimo messaggio suggerito (Tab lo accetta), i livelli di ragionamento
+  di ogni modello, la modifica di un messaggio già mandato, i subagenti che
+  si rivedono riaprendo la chat, il comando `/plugin`.
+- **Cercare nelle chat** (da fare), nel testo e non solo nei titoli.
+- **Una domanda a lato** (da fare): ⌘; o `/btw`, legge la chat ma la
+  risposta non ci entra.
+- **Cosa gira in sottofondo** (da fare): subagenti, comandi lunghi e
+  attività programmate in un elenco, con lo stop.
+- **Personalizza** (da fare): i server MCP con il loro stato e
+  «Riconnetti», le regole dei permessi, `CLAUDE.md`, gli hook.
+- **«Aggiungi a Claude» dalla vista Git** (da fare), col tasto destro su un
+  file cambiato.
+- **Una chat in una scheda dell'editor** (da fare), da affiancare al codice.
+
+### La pagina del progetto
+
+- **Scegli un elemento** (da fare): ⌘⇧S, un clic su un pezzo della pagina,
+  e nel messaggio a Claude entrano il suo selettore, l'HTML, il CSS e
+  un'immagine solo di lui; con Maiusc più elementi.
+- **La console della pagina** (da fare): log, avvisi ed errori JavaScript in
+  fondo alla scheda, con «Mostra a Claude».
+- **I server di sviluppo da `.claude/launch.json`** (da fare): si avviano e
+  si fermano dalla barra della pagina, che si apre quando la porta risponde.
+
+### Lo stile personale
+
+- **Il tuo `style.css`** (da fare): un file CSS nella cartella dei dati di
+  Keel cambia tutta l'interfaccia: colori, caratteri, misure, spazi, angoli,
+  bordi, ombre, pezzi da nascondere, pannelli fluttuanti o attaccati.
+  - **Il tuo file vince sempre:** viene dopo i valori di Keel e del tema, si
+    applica prima che la finestra compaia, e gli aggiornamenti non lo
+    toccano.
+  - **I nomi dei pezzi restano stabili** tra le versioni: un pezzo
+    rinominato tiene anche il nome vecchio, e se uno sparisce l'Output lo
+    dice.
+  - **Si applica appena salvi.** Un errore indica la riga e il resto del
+    file vale; «Usa il mio stile» nelle Impostazioni lo spegne; avviando
+    con ⌥ Keel parte senza.
+  - **Una pagina con tutti i nomi**, e i suggerimenti mentre scrivi.
+
+### Il motore
+
+- **GPUI Kit 0.11 e GPUI 0.3.14** (da fare): le pieghe per livello («Piega
+  al livello 1, 2, 3…»), «Riduci movimento» di macOS, l'a capo più veloce
+  nei file grandi, le correzioni della scrittura con le tastiere asiatiche,
+  il primo passo verso VoiceOver. Keel non deve pesare di più.
+
+### Da correggere
+
+- **L'adattatore di Claude partito da solo** (da fare), in un avvio senza
+  usare Claude.
+- **Un Keel che non si chiudeva** (da fare) con il segnale di chiusura
+  mentre l'adattatore era acceso.
+- **Pulsanti oltre il bordo** (da fare) con il pannello di Claude stretto e
+  nella barra della scheda di una modifica.
+- **I difetti delle prove a mano della 0.1.3** (da fare), quando arrivano.
+
+*Passano alla 0.1.5: «Risolvi con Claude» sui conflitti, le azioni di
+GitHub nella barra di stato, i diagrammi Mermaid e le formule
+nell'anteprima Markdown.*
+
 ## 0.1.3 — 27 novembre 2026
 
 ### Claude

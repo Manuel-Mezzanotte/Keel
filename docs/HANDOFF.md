@@ -230,7 +230,7 @@ Stato dei controlli all'ultimo commit:
 
 La 0.1.3 è uscita il 27 novembre (build 5, tag `v0.1.3`), con il sito e il film del README aggiornati. Restano le sue prove a mano, in [`PIANO-0.1.3.md`](PIANO-0.1.3.md), «Com'è andata».
 
-La proposta della 0.1.4 è in [`PIANO-0.1.4.md`](PIANO-0.1.4.md), scritta il 29 novembre dopo una ricerca sui concorrenti, su Claude Code e sulle librerie di Keel: più chat di Claude insieme con i worktree, una revisione delle modifiche più completa, l'adattatore e il motore grafico aggiornati, la pagina del progetto che parla con Claude, Git e GitHub, Mermaid e formule nel Markdown. Parte solo col via dell'autore.
+Il piano della 0.1.4 è in [`PIANO-0.1.4.md`](PIANO-0.1.4.md), scritto il 29 novembre dopo una ricerca sui concorrenti, su Claude Code e sulle librerie di Keel, e accettato lo stesso giorno: più chat di Claude insieme con i worktree, una revisione delle modifiche più completa, l'adattatore e il motore grafico aggiornati, la pagina del progetto che parla con Claude e, chiesto dall'autore, lo stile personale in CSS. Git e GitHub, e Mermaid e formule nel Markdown, passano alla 0.1.5. Le voci sono anche in cima a `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» e poi «fatto». Il lavoro parte col via dell'autore.
 
 ### Subito: le prove a mano
 
@@ -249,9 +249,9 @@ Trovati il 22 novembre misurando e fotografando Keel per la pagina di presentazi
   - *Misure* (versione release, M4 Pro, progetto Keel con `layout.rs` aperto, finestra davanti): CPU da fermo dal 7,1% allo 0%; memoria da 272 a 157 MB, 15 secondi dopo l'ultimo tasto. Mentre si scrive i 120 MB tornano, perché la finestra si aggiorna: succede a ogni app che si ridisegna.
 - **test di un crate in una sottocartella senza workspace: corretto il 27 novembre** (0.1.3): partono dalla cima del progetto con `--manifest-path`.
 
-### Prossimo lavoro proposto: lo stile personale
+### Lo stile personale: nella 0.1.4
 
-**Non è da fare subito:** si parte solo col via dell'autore, dopo le prove.
+**Deciso il 29 novembre:** entra nella 0.1.4, punto 10 di [`PIANO-0.1.4.md`](PIANO-0.1.4.md), in CSS e con tutte e tre le fasi qui sotto. Questo è il progetto da cui si parte; il piano ha le scelte prese con l'autore.
 
 L'idea è permettere a chi usa Keel di cambiarne l'aspetto con un suo file, come `userChrome.css` di Firefox e le mod di Zen. Vale solo per le cose visive, non per quelle essenziali.
 

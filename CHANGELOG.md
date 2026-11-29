@@ -5,6 +5,89 @@ itself: the notes it shows in the update come from here, shorter.
 
 *In italiano: [docs/CHANGELOG.it.md](docs/CHANGELOG.it.md).*
 
+## 0.1.4 — in progress
+
+*The plan, with the reason for each item, is in
+[docs/PIANO-0.1.4.md](docs/PIANO-0.1.4.md) (in Italian). Each item says
+where it stands: **(to do)**, then **(done)** once it is on `develop`. When
+the version comes out the section gets its date and the marks go.*
+
+### Claude
+
+- **Several Claude chats at once** (to do): in the same window, each with
+  its state (working, waiting for you, finished and unread). Switching does
+  not stop anything, and the notices and the Dock say which chat is waiting
+  for you.
+- **A worktree per chat, if you want one** (to do): an "In a worktree"
+  switch under the message box, off by default. The worktree lives in
+  `.claude/worktrees`, the same folder as Claude Code's, and gets the files
+  listed in `.worktreeinclude`, such as `.env`. From the strip over the
+  chat: the differences, the pull request, the changes brought into the
+  branch, closing it. Worktrees show in Source Control too.
+- **A better review of the changes** (to do): accept and reject by block;
+  "viewed" for each file, as on GitHub; the changes of each turn under the
+  answer; whitespace hidden on request; "Ask Claude to review", with the
+  problems under their lines.
+- **The new adapter** (to do): commands' output as they run, the next
+  message suggested (Tab takes it), each model's reasoning levels, editing a
+  message already sent, subagents shown again when a chat reopens, the
+  `/plugin` command.
+- **Search in chats** (to do), in their text and not only their titles.
+- **A side question** (to do): ⌘; or `/btw` reads the chat, and the answer
+  does not go into it.
+- **What runs in the background** (to do): subagents, long commands and
+  scheduled tasks in one list, with a stop.
+- **Customize** (to do): MCP servers with their state and "Reconnect",
+  permission rules, `CLAUDE.md`, hooks.
+- **"Add to Claude" from Source Control** (to do), with a right click on a
+  changed file.
+- **A chat in an editor tab** (to do), beside the code.
+
+### The project's page
+
+- **Pick an element** (to do): ⌘⇧S, a click on a piece of the page, and the
+  message to Claude gets its selector, HTML, CSS and a picture of it alone;
+  with Shift, several elements.
+- **The page's console** (to do): logs, warnings and JavaScript errors at
+  the bottom of the tab, with "Show to Claude".
+- **Dev servers from `.claude/launch.json`** (to do): started and stopped
+  from the page's bar, which opens when the port answers.
+
+### Your own style
+
+- **Your `style.css`** (to do): a CSS file in Keel's data folder changes the
+  whole interface: colours, fonts, sizes, spacing, corners, borders,
+  shadows, pieces to hide, floating or attached panels.
+  - **Your file always wins:** it comes after Keel's values and the theme,
+    it applies before the window shows, and updates never touch it.
+  - **The names of the pieces stay stable** across versions: a renamed
+    piece keeps its old name too, and a piece that goes is reported in the
+    Output.
+  - **It applies as you save.** A mistake names its line and the rest of
+    the file holds; "Use my style" in Settings turns it off; starting with
+    ⌥ held, Keel starts without it.
+  - **A page with every name**, and suggestions as you type.
+
+### The engine
+
+- **GPUI Kit 0.11 and GPUI 0.3.14** (to do): folding by level ("Fold Level
+  1, 2, 3…"), macOS's Reduce motion, faster wrapping in large files, fixes
+  for typing with Asian keyboards, the first step towards VoiceOver. Keel
+  must not weigh more.
+
+### To fix
+
+- **Claude's adapter starting by itself** (to do), in a start without using
+  Claude.
+- **A Keel that did not quit** (to do) on the quit signal while the adapter
+  was on.
+- **Buttons past the edge** (to do) with a narrow Claude panel and in the
+  bar of a change's tab.
+- **The defects of 0.1.3's tests by hand** (to do), when they come.
+
+*Moved to 0.1.5: "Resolve with Claude" on conflicts, GitHub Actions in the
+status bar, Mermaid diagrams and formulas in the Markdown preview.*
+
 ## 0.1.3 — 27 November 2026
 
 ### Claude
