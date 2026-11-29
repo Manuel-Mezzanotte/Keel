@@ -56,6 +56,8 @@ enum Row {
     Version,
     /// The notices of the software inside Keel.
     Licenses,
+    /// The user's `style.css`, with the button that opens it.
+    MyStyle,
 }
 
 impl Row {
@@ -83,6 +85,10 @@ impl Row {
             Row::Licenses => vec![
                 pick("Licenze di terze parti", "Third-party licenses"),
                 "license licence licenza open source".to_owned(),
+            ],
+            Row::MyStyle => vec![
+                pick("Il mio stile", "My Style"),
+                "style.css css stile style aspetto look".to_owned(),
             ],
         }
     }
@@ -288,6 +294,8 @@ impl Workbench {
                             "workbench.preferredDarkColorTheme",
                             "workbench.preferredLightColorTheme",
                         ]));
+                        let mut mine = vec![Row::MyStyle];
+                        mine.extend(rows(&[crate::user_style::ENABLED_SETTING]));
                         vec![
                             Section {
                                 title: Some(pick(("Stile della finestra", "Window Style"))),
@@ -298,6 +306,14 @@ impl Workbench {
                                 rows: style,
                             },
                             section(Some(("Tema", "Theme")), theme),
+                            Section {
+                                title: Some(pick(("Il tuo stile", "Your Style"))),
+                                description: Some(pick((
+                                    "Un file CSS tuo che cambia colori, caratteri e misure di tutta la finestra. Vince su Keel e sul tema, anche dopo un aggiornamento.",
+                                    "A CSS file of yours that changes the colours, fonts and sizes of the whole window. It wins over Keel and the theme, even after an update.",
+                                ))),
+                                rows: mine,
+                            },
                             section(
                                 Some(("Movimento", "Motion")),
                                 rows(&[super::look::MOTION_SETTING]),
@@ -886,6 +902,22 @@ impl Workbench {
                     strings
                         .update_version_detail(crate::version::VERSION, crate::version::BUILD)
                         .into(),
+                    false,
+                    control.into_any_element(),
+                    None,
+                    colors,
+                )
+            }
+            Row::MyStyle => {
+                let control = Button::new("open-my-style")
+                    .outline()
+                    .small()
+                    .label(strings.style_open)
+                    .on_click(cx.listener(|this, _, window, cx| this.open_my_style(window, cx)));
+                row_layout(
+                    "settings-my-style",
+                    "style.css".into(),
+                    strings.style_file_detail.into(),
                     false,
                     control.into_any_element(),
                     None,

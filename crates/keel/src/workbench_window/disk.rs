@@ -259,6 +259,13 @@ impl Workbench {
                 {
                     self.reload_settings(window, cx);
                 }
+                // So does the style, in every window.
+                if crate::user_style::path(cx)
+                    .is_some_and(|style| same_file(&style, &saved) || same_file(&saved, &style))
+                {
+                    crate::user_style::reload(cx);
+                    self.style_changed(window, cx);
+                }
                 self.notify_host("documents/saved", json!({ "uri": uri }));
                 self.forget_backup(uri);
                 self.refresh_title(window);

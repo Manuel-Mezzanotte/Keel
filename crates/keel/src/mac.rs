@@ -222,6 +222,11 @@ mod native {
         unsafe { app.sendAction_to_from(objc2::sel!(startDictation:), None, None) }
     }
 
+    pub fn option_held() -> bool {
+        objc2_app_kit::NSEvent::modifierFlags_class()
+            .contains(objc2_app_kit::NSEventModifierFlags::Option)
+    }
+
     pub fn accessibility() -> Accessibility {
         if MainThreadMarker::new().is_none() {
             return Accessibility::default();
@@ -306,6 +311,15 @@ pub fn set_dock_badge(label: Option<&str>) {
 pub fn request_attention() {
     #[cfg(target_os = "macos")]
     native::request_attention();
+}
+
+/// Whether ⌥ is held now, as at the start: Keel then starts without the
+/// user's style, for when the file made it unusable.
+pub fn option_held() -> bool {
+    #[cfg(target_os = "macos")]
+    return native::option_held();
+    #[cfg(not(target_os = "macos"))]
+    false
 }
 
 /// Reduce Motion, Increase Contrast and Reduce Transparency, as set in

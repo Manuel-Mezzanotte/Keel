@@ -727,6 +727,10 @@ fn shots() -> Vec<Shot> {
         shots.push(shot(name("settings-search"), |workbench, window, cx| {
             workbench.search_settings("tema", window, cx);
         }));
+        // The user's style: the file and the switch.
+        shots.push(shot(name("settings-my-style"), |workbench, window, cx| {
+            workbench.search_settings("style.css", window, cx);
+        }));
         shots.push(shot(name("settings-nothing"), |workbench, window, cx| {
             workbench.search_settings("zzzz", window, cx);
         }));

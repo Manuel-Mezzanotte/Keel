@@ -2723,6 +2723,9 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &OpenSettingsJson, window, cx| {
                 this.open_settings_json(window, cx)
             }))
+            .on_action(
+                cx.listener(|this, _: &OpenMyStyle, window, cx| this.open_my_style(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &OpenKeybindings, window, cx| {
                 this.reload_user_keybindings();
                 this.open_page(super::settings_view::PageKind::Keybindings, window, cx)

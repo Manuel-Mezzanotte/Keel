@@ -41,10 +41,13 @@ actions!(
     ]
 );
 
-/// The editor's font size from `editor.fontSize`, 14 when unset.
-pub(super) fn font_size_setting(settings: &Settings) -> f32 {
-    settings
-        .number("editor.fontSize")
+/// The editor's font size: the style's (`.editor { font-size }`), which
+/// always wins, else `editor.fontSize`, 14 when neither says.
+pub(super) fn font_size_setting(settings: &Settings, cx: &App) -> f32 {
+    crate::user_style::of(&[style::Piece::Editor], style::States::NONE, cx)
+        .length(style::Field::FontSize)
+        .map(f64::from)
+        .or_else(|| settings.number("editor.fontSize"))
         .map_or(14., |size| size.clamp(6., 72.) as f32)
 }
 
@@ -260,7 +263,7 @@ impl Workbench {
             return;
         }
         self.font_size = if step == 0. {
-            font_size_setting(&self.settings)
+            font_size_setting(&self.settings, cx)
         } else {
             (self.font_size + step).clamp(6., 72.)
         };

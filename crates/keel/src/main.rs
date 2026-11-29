@@ -20,6 +20,7 @@ mod quick_pick;
 mod recent;
 mod session;
 mod theme;
+mod user_style;
 mod version;
 mod windows;
 mod workbench_window;
@@ -242,6 +243,17 @@ fn run(path: Option<PathBuf>, more: Vec<PathBuf>, socket: PathBuf) {
         // The theme and the menus follow the user's settings; each window
         // reads its project's settings too.
         let settings = settings::Settings::load(paths::user_settings_file(&data), None);
+        // The user's style goes on before any window shows; ⌥ held at the
+        // start leaves it out.
+        user_style::init(
+            paths::user_style_file(&data),
+            settings
+                .get(user_style::ENABLED_SETTING)
+                .and_then(|value| value.as_bool())
+                .unwrap_or(true),
+            mac::option_held(),
+            cx,
+        );
         theme::apply(&theme::ThemeChoice::from_settings(&settings), None, cx);
         theme::apply_caret(settings.string("editor.cursorBlinking"), cx);
         menus::set(

@@ -72,6 +72,17 @@ const ON_OFF: &[(&str, &str, &str)] = &[("off", "Spento", "Off"), ("on", "Acceso
 /// Every setting the window offers, as VS Code names them.
 pub(super) const CATALOG: &[Entry] = &[
     Entry {
+        key: crate::user_style::ENABLED_SETTING,
+        page: Page::Appearance,
+        kind: Kind::Switch,
+        default: "true",
+        title: ("Usa il mio stile", "Use My Style"),
+        description: (
+            "Il file style.css, nella cartella dei dati di Keel, cambia l'aspetto di tutta la finestra e vince su Keel e sul tema. «Preferenze: Apri il mio stile» lo apre. Spento, Keel torna com'è di serie.",
+            "The style.css file, in Keel's data folder, changes how the whole window looks and wins over Keel and the theme. \"Preferences: Open My Style\" opens it. Off, Keel looks as it comes.",
+        ),
+    },
+    Entry {
         key: super::look::STYLE_SETTING,
         page: Page::Appearance,
         kind: Kind::Choice(&[
@@ -793,6 +804,56 @@ impl Workbench {
         self.open_file(&file, window, cx);
     }
 
+    /// Opens the user's `style.css`, written first with what it does and
+    /// examples in comments when there is none.
+    pub(super) fn open_my_style(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(data) = self.data_dir.clone() else {
+            return;
+        };
+        let file = crate::paths::user_style_file(&data);
+        if !file.exists() {
+            let _ = std::fs::create_dir_all(&data);
+            if let Err(error) = std::fs::write(&file, crate::user_style::template(self.language)) {
+                self.report(format!("{}: {error}", file.display()));
+                cx.notify();
+                return;
+            }
+        }
+        self.open_file(&file, window, cx);
+    }
+
+    /// The style was read again: the theme with it on top, the editors'
+    /// size, and what the file has to mend.
+    pub(super) fn style_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let choice = crate::theme::ThemeChoice::from_settings(&self.settings);
+        crate::theme::apply(&choice, Some(window), cx);
+        self.zoom(0., cx);
+        let problems = self.log_style_problems(cx);
+        let strings = self.strings();
+        self.status_message = Some(if problems == 0 {
+            strings.style_applied.to_owned()
+        } else {
+            strings.style_problems(problems)
+        });
+        cx.notify();
+    }
+
+    /// Writes what the style has to mend in the Output, a line each. How
+    /// many lines.
+    pub(super) fn log_style_problems(&mut self, cx: &mut Context<Self>) -> usize {
+        let language = self.language;
+        let mut lines: Vec<String> = crate::user_style::problems(cx)
+            .iter()
+            .map(|problem| crate::user_style::problem_text(problem, language))
+            .collect();
+        lines.extend(crate::user_style::font_problems(language, cx));
+        let count = lines.len();
+        for line in lines {
+            self.log(line);
+        }
+        count
+    }
+
     /// Saves a setting in the user's file and applies it to the window.
     pub(super) fn change_setting(
         &mut self,
@@ -901,6 +962,18 @@ impl Workbench {
             | "workbench.preferredLightColorTheme" => {
                 let choice = crate::theme::ThemeChoice::from_settings(&self.settings);
                 crate::theme::apply(&choice, Some(window), cx);
+            }
+            crate::user_style::ENABLED_SETTING => {
+                let enabled = self
+                    .settings
+                    .get(crate::user_style::ENABLED_SETTING)
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                if crate::user_style::set_enabled(enabled, cx) {
+                    let choice = crate::theme::ThemeChoice::from_settings(&self.settings);
+                    crate::theme::apply(&choice, Some(window), cx);
+                    self.zoom(0., cx);
+                }
             }
             "editor.tabSize" | "editor.insertSpaces" => self.apply_tab_size(cx),
             "editor.cursorBlinking" => {
@@ -1428,5 +1501,85 @@ mod tests {
             view.change_setting("ghost.speed", None, window, cx)
         });
         wait(cx, &seen("human"), "the default after a reset");
+    }
+
+    /// `style.css`: the command writes it with its examples and opens it;
+    /// saved, it applies at once, with what it has to mend in the Output;
+    /// "Use My Style" off brings the theme's colours back.
+    #[gpui::test]
+    fn my_style_opens_applies_when_saved_and_turns_off(cx: &mut TestAppContext) {
+        use gpui_component::ActiveTheme as _;
+
+        let (_folder, data, view, cx) = window(cx);
+        let file = crate::paths::user_style_file(&data);
+        view.update_in(cx, |view, window, cx| {
+            crate::theme::init(cx);
+            crate::user_style::init(file.clone(), true, false, cx);
+            let choice = crate::theme::ThemeChoice::from_settings(&view.settings);
+            crate::theme::apply(&choice, Some(window), cx);
+        });
+        let accent = view.read_with(cx, |_, cx| cx.theme().primary);
+
+        view.update_in(cx, |view, window, cx| view.open_my_style(window, cx));
+        assert!(
+            std::fs::read_to_string(&file)
+                .unwrap()
+                .starts_with("/* Il tuo stile di Keel.")
+        );
+        let uri = view.read_with(cx, |view, _| view.panes[view.active].uri.clone());
+        assert!(uri.ends_with("style.css"), "{uri}");
+
+        // Saved with a colour and a mistake.
+        view.update_in(cx, |view, window, cx| {
+            let editor = view.active_editor().unwrap();
+            editor.update(cx, |editor, cx| {
+                editor.set_value(
+                    ":root { --accent: #ff0000; }\n.tabz { height: 28px; }\n.editor { font-size: 18px; }\n",
+                    window,
+                    cx,
+                )
+            });
+            view.sync_document_from(&uri, None, window, cx);
+            view.save_file(&uri, None, window, cx);
+        });
+        cx.run_until_parked();
+        let red: gpui::Hsla = gpui::rgb(0xff0000).into();
+        view.read_with(cx, |view, cx| {
+            assert_eq!(cx.theme().primary, red);
+            // The editors' size too, over editor.fontSize.
+            assert_eq!(view.font_size, 18.);
+            assert!(
+                view.output.iter().any(|(_, line)| line
+                    == "style.css, riga 2: non c'è un pezzo che si chiama .tabz (forse .tabs?)"),
+                "{:?}",
+                view.output
+            );
+            assert_eq!(
+                view.status_message.as_deref(),
+                Some("style.css: 1 da sistemare, vedi l'Output")
+            );
+        });
+
+        // "Use My Style" off: the theme's accent again; on: the file's.
+        let switch = |on: bool, cx: &mut VisualTestContext| {
+            view.update_in(cx, |view, window, cx| {
+                view.change_setting(
+                    crate::user_style::ENABLED_SETTING,
+                    Some(json!(on)),
+                    window,
+                    cx,
+                )
+            });
+        };
+        switch(false, cx);
+        view.read_with(cx, |view, cx| {
+            assert_eq!(cx.theme().primary, accent);
+            assert_eq!(view.font_size, 14.);
+        });
+        switch(true, cx);
+        view.read_with(cx, |view, cx| {
+            assert_eq!(cx.theme().primary, red);
+            assert_eq!(view.font_size, 18.);
+        });
     }
 }

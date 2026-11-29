@@ -73,8 +73,14 @@ impl ThemeChoice {
 }
 
 /// Shows the chosen theme, or the one matching macOS when following it.
-/// Unknown names fall back to Mezzanotte and Chiaro.
+/// Unknown names fall back to Mezzanotte and Chiaro. The user's
+/// `style.css` comes last: it always wins.
 pub fn apply(choice: &ThemeChoice, window: Option<&mut Window>, cx: &mut App) {
+    show(choice, window, cx);
+    crate::user_style::apply_to_theme(cx);
+}
+
+fn show(choice: &ThemeChoice, window: Option<&mut Window>, cx: &mut App) {
     place_notifications(cx);
     let registry = ThemeRegistry::global(cx);
     let find = |name: &str| {

@@ -18,7 +18,7 @@ use crate::workbench_window::{
 };
 use crate::workbench_window::{
     CheckForUpdates, ImportCursorSettings, ImportVsCodeSettings, InstallShellCommand,
-    OpenKeybindings, OpenSettings, OpenSettingsJson, ShowWelcome,
+    OpenKeybindings, OpenMyStyle, OpenSettings, OpenSettingsJson, ShowWelcome,
 };
 use crate::workbench_window::{
     CheckoutBranch, Commit, CommitAmend, CreateBranch, DiscardAll, GitFetch, GitPull, GitPush,
@@ -150,6 +150,12 @@ pub const COMMANDS: &[KeelCommand] = &[
     KeelCommand {
         id: "workbench.action.openSettingsJson",
         action: || Box::new(OpenSettingsJson),
+        default_key: None,
+        context: None,
+    },
+    KeelCommand {
+        id: "keel.style.open",
+        action: || Box::new(OpenMyStyle),
         default_key: None,
         context: None,
     },

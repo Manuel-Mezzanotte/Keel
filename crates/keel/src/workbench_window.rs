@@ -264,6 +264,7 @@ actions!(
         OpenSettings,
         CheckForUpdates,
         OpenSettingsJson,
+        OpenMyStyle,
         OpenKeybindings,
         ImportCursorSettings,
         ImportVsCodeSettings,
@@ -743,6 +744,10 @@ impl Workbench {
             // Files may have changed in another app, such as Claude Code.
             if window.is_window_active() {
                 crate::mac::attention_seen();
+                // The style too, saved in another editor.
+                if crate::user_style::reload_if_changed(cx) {
+                    this.style_changed(window, cx);
+                }
                 // What was copied in another app joins the history.
                 clipboard_history::remember_clipboard(cx);
                 crate::menus::set_auto_save(this.auto_save_is_on(), cx);
@@ -811,7 +816,7 @@ impl Workbench {
         let word_wrap = settings
             .string("editor.wordWrap")
             .is_some_and(|wrap| wrap != "off");
-        let font_size = editing::font_size_setting(&settings);
+        let font_size = editing::font_size_setting(&settings, cx);
         let look = look::Look::from_settings(&settings);
         let scm = source_control::SourceControl::new(
             project.root.as_deref(),
@@ -976,6 +981,13 @@ impl Workbench {
             workbench.focus_handle.focus(window, cx);
         }
         workbench.refresh_title(window);
+        // What the style has to mend, and a start without it.
+        workbench.log_style_problems(cx);
+        if crate::user_style::skipped(cx) {
+            let notice = workbench.strings().style_skipped.to_owned();
+            workbench.log(notice.clone());
+            workbench.status_message = Some(notice);
+        }
         workbench
     }
 

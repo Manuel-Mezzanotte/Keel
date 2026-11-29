@@ -59,6 +59,11 @@ pub fn user_keybindings_file(data: &Path) -> PathBuf {
     data.join("keybindings.json")
 }
 
+/// The user's own style, beside the settings: updates never touch it.
+pub fn user_style_file(data: &Path) -> PathBuf {
+    data.join("style.css")
+}
+
 /// The projects opened lately, `recent.json` in the data folder.
 pub fn recent_projects_file(data: &Path) -> PathBuf {
     data.join("recent.json")

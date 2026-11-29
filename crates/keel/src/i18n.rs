@@ -94,6 +94,12 @@ pub struct Strings {
     pub command_open_settings: &'static str,
     pub command_show_commands: &'static str,
     pub command_open_settings_json: &'static str,
+    pub command_open_my_style: &'static str,
+    pub style_applied: &'static str,
+    pub style_problems_text: &'static str,
+    pub style_skipped: &'static str,
+    pub style_open: &'static str,
+    pub style_file_detail: &'static str,
     pub command_open_keybindings: &'static str,
     pub command_import_cursor_settings: &'static str,
     pub command_import_vscode_settings: &'static str,
@@ -1664,6 +1670,7 @@ impl Strings {
             "workbench.action.installCommandLine" => self.command_install_shell_command,
             "workbench.action.showCommands" => self.command_show_commands,
             "workbench.action.openSettingsJson" => self.command_open_settings_json,
+            "keel.style.open" => self.command_open_my_style,
             "workbench.action.openGlobalKeybindings" => self.command_open_keybindings,
             "keel.settings.importFromCursor" => self.command_import_cursor_settings,
             "keel.settings.importFromVsCode" => self.command_import_vscode_settings,
@@ -1937,6 +1944,11 @@ impl Strings {
         self.agent_plan_text
             .replace("{done}", &done.to_string())
             .replace("{total}", &total.to_string())
+    }
+
+    pub fn style_problems(&self, count: usize) -> String {
+        self.style_problems_text
+            .replace("{count}", &count.to_string())
     }
 
     pub fn agent_rewound(&self, count: usize) -> String {
@@ -2242,6 +2254,12 @@ pub const ITALIAN: Strings = Strings {
     command_open_settings: "Preferenze: Apri le impostazioni",
     command_show_commands: "Mostra tutti i comandi",
     command_open_settings_json: "Preferenze: Apri le impostazioni (JSON)",
+    command_open_my_style: "Preferenze: Apri il mio stile",
+    style_applied: "Il tuo stile è applicato",
+    style_problems_text: "style.css: {count} da sistemare, vedi l'Output",
+    style_skipped: "Keel è partito senza il tuo stile (⌥ premuto): salvando style.css torna",
+    style_open: "Apri",
+    style_file_detail: "Nella cartella dei dati di Keel, accanto a settings.json: si applica appena lo salvi, e un errore indica la sua riga nell'Output.",
     command_open_keybindings: "Preferenze: Apri le scorciatoie da tastiera",
     command_import_cursor_settings: "Preferenze: Importa impostazioni, scorciatoie e progetti recenti da Cursor",
     command_import_vscode_settings: "Preferenze: Importa impostazioni, scorciatoie e progetti recenti da VS Code",
@@ -3536,6 +3554,12 @@ pub const ENGLISH: Strings = Strings {
     command_open_settings: "Preferences: Open Settings",
     command_show_commands: "Show All Commands",
     command_open_settings_json: "Preferences: Open Settings (JSON)",
+    command_open_my_style: "Preferences: Open My Style",
+    style_applied: "Your style is on",
+    style_problems_text: "style.css: {count} to mend, see the Output",
+    style_skipped: "Keel started without your style (⌥ held): saving style.css brings it back",
+    style_open: "Open",
+    style_file_detail: "In Keel's data folder, beside settings.json: it applies as soon as you save it, and a mistake names its line in the Output.",
     command_open_keybindings: "Preferences: Open Keyboard Shortcuts",
     command_import_cursor_settings: "Preferences: Import Settings, Shortcuts and Recent Projects from Cursor",
     command_import_vscode_settings: "Preferences: Import Settings, Shortcuts and Recent Projects from VS Code",
