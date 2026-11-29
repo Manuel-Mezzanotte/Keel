@@ -286,12 +286,13 @@ impl Workbench {
     /// width.
     /// The handle on the panel's left edge: the gap before it in the
     /// floating style, the line itself in the flat one.
-    pub(super) fn render_agent_resize(&self, colors: Colors) -> impl IntoElement {
+    pub(super) fn render_agent_resize(&self, colors: Colors, swapped: bool) -> impl IntoElement {
         let flat = self.look.flat();
         div()
             .id("agent-resize")
             .absolute()
-            .left_0()
+            .when(!swapped, |handle| handle.left_0())
+            .when(swapped, |handle| handle.right_0())
             .top_0()
             .bottom_0()
             .w(px(if flat { 5. } else { self.look.gap() }))
@@ -309,7 +310,12 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let bounds = event.bounds;
-        let width = f32::from(bounds.right() - event.event.position.x) - self.look.gap();
+        let from_edge = if crate::user_style::sides_swapped(cx) {
+            event.event.position.x - bounds.left()
+        } else {
+            bounds.right() - event.event.position.x
+        };
+        let width = f32::from(from_edge) - self.look.gap();
         let room = f32::from(bounds.size.width) * 0.7;
         self.agent_width = width.clamp(AGENT_MIN_WIDTH, room.max(AGENT_MIN_WIDTH));
         self.session_changed(cx);

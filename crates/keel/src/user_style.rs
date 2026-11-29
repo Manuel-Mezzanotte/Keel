@@ -128,6 +128,23 @@ pub(crate) fn font_family(path: &[Piece], cx: &App) -> Option<SharedString> {
     pick_family(declared.families()?, installed_fonts(cx), &base_code)
 }
 
+/// Whether a panel touches the window's edge in the floating style:
+/// `floating: off`.
+pub(crate) fn attached(piece: Piece, cx: &App) -> bool {
+    of(&[piece], States::NONE, cx).get(Field::Floating) == Some(&Value::Floating(false))
+}
+
+/// Whether the sidebar is on the right and Claude on the left: `.sidebar
+/// { side: right }`, or `.claude { side: left }`.
+pub(crate) fn sides_swapped(cx: &App) -> bool {
+    let side = |piece| match of(&[piece], States::NONE, cx).get(Field::Side) {
+        Some(Value::Side(side)) => Some(*side),
+        _ => None,
+    };
+    side(Piece::Sidebar) == Some(style::Side::Right)
+        || side(Piece::Claude) == Some(style::Side::Left)
+}
+
 /// How the piece writes its text: as the file says, else as Keel does.
 pub(crate) fn transform(path: &[Piece], cx: &App) -> Option<Transform> {
     match of(path, States::NONE, cx).get(Field::TextTransform)? {

@@ -816,6 +816,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Div {
         let look = self.look;
+        // On the right, when the user's style says so.
+        let swapped = crate::user_style::sides_swapped(cx);
         let switch = self.render_side_switch(colors, window, cx);
         let content: AnyElement = match self.layout.side_view {
             SideView::Explorer if self.project.root.is_some() => {
@@ -876,13 +878,27 @@ impl Workbench {
                 .into_any_element()
         };
 
+        // `floating: off`: square, flat, against the window's edge, with a
+        // line towards the editors.
+        let attached = !look.flat() && crate::user_style::attached(style::Piece::Sidebar, cx);
         let sidebar = panel(look, colors.panel, colors, colors.dark)
             .debug_selector(|| "sidebar".to_owned())
             .flex_none()
             .w(px(self.sidebar_width))
             .when(!look.flat(), |sidebar| sidebar.p_2().gap_2())
-            .when(look.flat(), |sidebar| {
+            .when(attached, |sidebar| {
+                sidebar
+                    .rounded(px(0.))
+                    .shadow(Vec::new())
+                    .border_0()
+                    .when(!swapped, |sidebar| sidebar.border_r_1())
+                    .when(swapped, |sidebar| sidebar.border_l_1())
+            })
+            .when(look.flat() && !swapped, |sidebar| {
                 sidebar.border_r_1().border_color(colors.border)
+            })
+            .when(look.flat() && swapped, |sidebar| {
+                sidebar.border_l_1().border_color(colors.border)
             })
             .restyle(
                 crate::user_style::refinement(&[style::Piece::Sidebar], style::States::NONE, cx)
@@ -901,7 +917,8 @@ impl Workbench {
             .absolute()
             .top_0()
             .bottom_0()
-            .right_0()
+            .when(!swapped, |handle| handle.right_0())
+            .when(swapped, |handle| handle.left_0())
             .w(px(if look.flat() { 5. } else { look.gap() }))
             .cursor_col_resize()
             .when(look.flat(), |handle| {
@@ -924,14 +941,16 @@ impl Workbench {
             .w(px(full * open))
             .overflow_hidden()
             .flex()
-            .justify_end()
+            .when(!swapped, |room| room.justify_end())
             .child(
                 div()
                     .relative()
                     .flex_none()
                     .w(px(full))
                     .h_full()
-                    .pr(px(look.gap()))
+                    .when(!swapped, |room| room.pr(px(look.gap())))
+                    .when(swapped, |room| room.pl(px(look.gap())))
+                    .when(!look.flat() && !attached, |room| room.pb(px(look.gap())))
                     .when(open < 1., |room| room.opacity(0.4 + 0.6 * open))
                     .child(sidebar)
                     .child(handle),
@@ -946,7 +965,12 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let bounds = event.bounds;
-        let width = f32::from(event.event.position.x - bounds.left()) - self.look.gap();
+        let from_edge = if crate::user_style::sides_swapped(cx) {
+            bounds.right() - event.event.position.x
+        } else {
+            event.event.position.x - bounds.left()
+        };
+        let width = f32::from(from_edge) - self.look.gap();
         let room = (f32::from(bounds.size.width) * 0.5).max(SIDEBAR_MIN_WIDTH);
         self.sidebar_width = width.clamp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH.min(room));
         self.session_changed(cx);
@@ -1964,6 +1988,7 @@ impl Workbench {
         panel(look, colors.editor, colors, colors.dark)
             .flex_1()
             .min_w_0()
+            .when(!look.flat(), |main| main.mb(px(look.gap())))
             .when(!panel_takes_all, |main| {
                 main.relative()
                     .child(content)
@@ -2230,6 +2255,8 @@ impl Workbench {
         use super::agent_panel::AgentView;
         let strings = self.strings();
         let look = self.look;
+        // On the left, when the user's style puts the sidebar on the right.
+        let swapped = crate::user_style::sides_swapped(cx);
         let terminal = self.render_agent_terminal();
         let running = terminal.is_some();
         let showing_agent = self.agent_panel.view == AgentView::Agent;
@@ -2380,11 +2407,22 @@ impl Workbench {
                         ),
                 ),
         };
+        let attached = !look.flat() && crate::user_style::attached(style::Piece::Claude, cx);
         let card = panel(look, colors.panel, colors, colors.dark)
             .flex_none()
             .w(px(self.agent_width))
-            .when(look.flat(), |card| {
+            .when(attached, |card| {
+                card.rounded(px(0.))
+                    .shadow(Vec::new())
+                    .border_0()
+                    .when(!swapped, |card| card.border_l_1())
+                    .when(swapped, |card| card.border_r_1())
+            })
+            .when(look.flat() && !swapped, |card| {
                 card.border_l_1().border_color(colors.border)
+            })
+            .when(look.flat() && swapped, |card| {
+                card.border_r_1().border_color(colors.border)
             })
             .restyle(
                 crate::user_style::refinement(&[style::Piece::Claude], style::States::NONE, cx)
@@ -2400,16 +2438,19 @@ impl Workbench {
             .w(px(full * open))
             .overflow_hidden()
             .flex()
+            .when(swapped, |room| room.justify_end())
             .child(
                 div()
                     .relative()
                     .flex_none()
                     .w(px(full))
                     .h_full()
-                    .pl(px(look.gap()))
+                    .when(!swapped, |room| room.pl(px(look.gap())))
+                    .when(swapped, |room| room.pr(px(look.gap())))
+                    .when(!look.flat() && !attached, |room| room.pb(px(look.gap())))
                     .when(open < 1., |room| room.opacity(0.4 + 0.6 * open))
                     .child(card)
-                    .child(self.render_agent_resize(colors)),
+                    .child(self.render_agent_resize(colors, swapped)),
             )
     }
     #[cfg(test)]
@@ -2702,6 +2743,19 @@ impl Render for Workbench {
         let intro = self.render_intro(window, cx);
         let toolbar = self.render_toolbar(colors, window, cx);
         let gap = look.gap();
+        // The sidebar on the right and Claude on the left, by the user's style.
+        let swapped = crate::user_style::sides_swapped(cx);
+        // The space between a panel and the window's edge: none for one the
+        // style attaches to it.
+        let edge = |piece| {
+            if !look.flat() && crate::user_style::attached(piece, cx) {
+                0.
+            } else {
+                gap
+            }
+        };
+        let sidebar_edge = edge(style::Piece::Sidebar);
+        let agent_edge = edge(style::Piece::Claude);
         let body = div()
             .flex_1()
             .min_h_0()
@@ -2709,17 +2763,36 @@ impl Render for Workbench {
             .flex_row()
             // The gaps between the panels belong to the sidebar and to
             // Claude Code, so they close with them.
-            .pl(px(if sidebar_open > 0. { 0. } else { gap }))
-            .pr(px(if agent_open > 0. { 0. } else { gap }))
-            .when(!look.flat(), |body| body.pb(px(gap)))
-            .when(sidebar_open > 0., |body| {
-                body.child(div().flex_none().w(px(gap)))
+            .pl(px(
+                if (if swapped { agent_open } else { sidebar_open }) > 0. {
+                    0.
+                } else {
+                    gap
+                },
+            ))
+            .pr(px(
+                if (if swapped { sidebar_open } else { agent_open }) > 0. {
+                    0.
+                } else {
+                    gap
+                },
+            ))
+            .when(!swapped && sidebar_open > 0., |body| {
+                body.child(div().flex_none().w(px(sidebar_edge)))
                     .child(self.render_sidebar(colors, sidebar_open, window, cx))
             })
+            .when(swapped && agent_open > 0., |body| {
+                body.child(div().flex_none().w(px(agent_edge)))
+                    .child(self.render_agent(colors, agent_open, window, cx))
+            })
             .child(self.render_editors(colors, panel_open, window, cx))
-            .when(agent_open > 0., |body| {
+            .when(!swapped && agent_open > 0., |body| {
                 body.child(self.render_agent(colors, agent_open, window, cx))
-                    .child(div().flex_none().w(px(gap)))
+                    .child(div().flex_none().w(px(agent_edge)))
+            })
+            .when(swapped && sidebar_open > 0., |body| {
+                body.child(self.render_sidebar(colors, sidebar_open, window, cx))
+                    .child(div().flex_none().w(px(sidebar_edge)))
             })
             .on_drag_move::<super::claude_code::AgentResize>(
                 cx.listener(|this, event, _, cx| this.resize_agent(event, cx)),

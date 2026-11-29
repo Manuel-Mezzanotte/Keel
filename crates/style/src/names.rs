@@ -180,8 +180,11 @@ impl Piece {
                 FontSize,
                 FontWeight,
             ],
-            // Panels: their width and height are the ones you drag.
-            Piece::Sidebar | Piece::BottomPanel | Piece::Claude => PANEL,
+            // Panels: their width and height are the ones you drag. The two
+            // on the sides change side together, and float or touch the
+            // window's edge.
+            Piece::Sidebar | Piece::Claude => SIDE_PANEL,
+            Piece::BottomPanel => PANEL,
             Piece::ActivityBar | Piece::Tabs => BAR,
             Piece::ViewHeader => HEADER,
             Piece::Heading => &[
@@ -297,6 +300,35 @@ const PANEL: &[Property] = &[
     Property::FontSize,
     Property::FontWeight,
     Property::LineHeight,
+];
+
+/// A panel on a side of the window: a panel, its side and whether it
+/// floats.
+const SIDE_PANEL: &[Property] = &[
+    Property::Color,
+    Property::Background,
+    Property::BorderColor,
+    Property::Border,
+    Property::BorderTop,
+    Property::BorderRight,
+    Property::BorderBottom,
+    Property::BorderLeft,
+    Property::BorderWidth,
+    Property::BorderRadius,
+    Property::BoxShadow,
+    Property::Opacity,
+    Property::Padding,
+    Property::PaddingTop,
+    Property::PaddingRight,
+    Property::PaddingBottom,
+    Property::PaddingLeft,
+    Property::Gap,
+    Property::FontFamily,
+    Property::FontSize,
+    Property::FontWeight,
+    Property::LineHeight,
+    Property::Floating,
+    Property::Side,
 ];
 
 /// A bar of tabs or of views: its box and its height.
