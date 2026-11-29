@@ -124,8 +124,8 @@ pub(crate) fn hidden(path: &[Piece], cx: &App) -> bool {
 /// some.
 pub(crate) fn font_family(path: &[Piece], cx: &App) -> Option<SharedString> {
     let declared = of(path, States::NONE, cx);
-    let base_code = cx.try_global::<UserStyle>()?.base_fonts.1.clone();
-    pick_family(declared.families()?, installed_fonts(cx), &base_code)
+    let base = cx.try_global::<UserStyle>()?.base_fonts.clone();
+    pick_family(declared.families()?, || installed_fonts(cx), &base)
 }
 
 /// Whether a panel touches the window's edge in the floating style:
@@ -155,9 +155,9 @@ pub(crate) fn transform(path: &[Piece], cx: &App) -> Option<Transform> {
 
 fn to_refinement(declared: &style::Declared, cx: &App) -> StyleRefinement {
     let theme = cx.theme();
-    let base_code = cx
+    let base = cx
         .try_global::<UserStyle>()
-        .map(|style| style.base_fonts.1.clone())
+        .map(|style| style.base_fonts.clone())
         .unwrap_or_default();
     let mut style = StyleRefinement::default();
     let length = |points: f32| -> AbsoluteLength { px(points).into() };
@@ -237,7 +237,7 @@ fn to_refinement(declared: &style::Declared, cx: &App) -> StyleRefinement {
                 style.gap.height = Some(px(*gap).into());
             }
             (Field::FontFamily, Value::Families(families)) => {
-                if let Some(family) = pick_family(families, installed_fonts(cx), &base_code) {
+                if let Some(family) = pick_family(families, || installed_fonts(cx), &base) {
                     style.text.font_family = Some(family);
                 }
             }
@@ -346,7 +346,7 @@ pub(crate) fn apply_to_theme(cx: &mut App) {
     let sheet = active(cx);
     let family = |piece| {
         let families = sheet.as_ref()?.style(&[piece], States::NONE);
-        pick_family(families.families()?, installed_fonts(cx), &base_fonts.1)
+        pick_family(families.families()?, || installed_fonts(cx), &base_fonts)
     };
     let fonts = (
         family(Piece::Root).unwrap_or(base_fonts.0.clone()),
@@ -407,21 +407,22 @@ fn installed_fonts(cx: &App) -> &'static [String] {
 
 /// The first of the file's fonts that the Mac has. GPUI cannot draw with a
 /// font that is missing, so a name that is not there is passed over, and
-/// none at all keeps the font of before. `system-ui` is the Mac's own font,
-/// `monospace` the code's font of before.
-fn pick_family(
+/// none at all keeps the font of before. `system-ui` is the interface's
+/// font of before, the Mac's own; `monospace` the code's font of before.
+fn pick_family<'a>(
     families: &[Arc<str>],
-    installed: &[String],
-    base_code: &SharedString,
+    installed: impl Fn() -> &'a [String],
+    base: &(SharedString, SharedString),
 ) -> Option<SharedString> {
     families
         .iter()
         .find_map(|family| match family.to_ascii_lowercase().as_str() {
-            "system-ui" | "sans-serif" | "-apple-system" | "ui-sans-serif" => {
-                Some(SharedString::from(".SystemUIFont"))
-            }
-            "monospace" | "ui-monospace" => Some(base_code.clone()),
-            _ => installed
+            // The interface's font of before is the Mac's own; naming it
+            // spares GPUI listing every font, a tenth of a second.
+            "system-ui" | "sans-serif" | "-apple-system" | "ui-sans-serif" => Some(base.0.clone()),
+            "monospace" | "ui-monospace" => Some(base.1.clone()),
+            // Only a font named is looked for among the Mac's, once.
+            _ => installed()
                 .iter()
                 .find(|name| name.eq_ignore_ascii_case(family))
                 .map(|name| SharedString::from(name.clone())),
@@ -433,16 +434,16 @@ pub(crate) fn font_problems(language: UiLanguage, cx: &App) -> Vec<String> {
     let Some(sheet) = active(cx) else {
         return Vec::new();
     };
-    let base_code = cx
+    let base = cx
         .try_global::<UserStyle>()
-        .map(|style| style.base_fonts.1.clone())
+        .map(|style| style.base_fonts.clone())
         .unwrap_or_default();
     [(Piece::Root, ":root"), (Piece::Editor, ".editor")]
         .into_iter()
         .filter_map(|(piece, name)| {
             let declared = sheet.style(&[piece], States::NONE);
             let families = declared.families()?;
-            if pick_family(families, installed_fonts(cx), &base_code).is_some() {
+            if pick_family(families, || installed_fonts(cx), &base).is_some() {
                 return None;
             }
             let list = families
@@ -907,18 +908,29 @@ mod tests {
     #[test]
     fn only_a_font_the_mac_has_is_used() {
         let installed = ["Menlo".to_owned(), "JetBrains Mono".to_owned()];
-        let code = SharedString::from("SF Mono");
+        let base = (SharedString::from("SF Pro"), SharedString::from("SF Mono"));
+        let asked = std::cell::Cell::new(0);
         let pick = |families: &[&str]| {
             let families: Vec<Arc<str>> =
                 families.iter().map(|family| Arc::from(*family)).collect();
-            pick_family(&families, &installed, &code)
+            pick_family(
+                &families,
+                || {
+                    asked.set(asked.get() + 1);
+                    &installed[..]
+                },
+                &base,
+            )
         };
+        // The Mac's own fonts need no list of fonts.
+        assert_eq!(pick(&["system-ui"]), Some(base.0.clone()));
+        assert_eq!(pick(&["monospace"]), Some(base.1.clone()));
+        assert_eq!(asked.get(), 0);
         assert_eq!(
             pick(&["Fira Code", "jetbrains mono", "Menlo"]),
             Some("JetBrains Mono".into())
         );
-        assert_eq!(pick(&["Fira Code", "monospace"]), Some(code.clone()));
-        assert_eq!(pick(&["system-ui"]), Some(".SystemUIFont".into()));
+        assert_eq!(pick(&["Fira Code", "monospace"]), Some(base.1.clone()));
         assert_eq!(pick(&["Fira Code", "Comic Sans"]), None);
     }
 
