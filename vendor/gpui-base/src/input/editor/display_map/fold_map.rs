@@ -232,7 +232,6 @@ impl FoldMap {
 
     /// Get all fold candidates
     #[inline]
-    // KEEL: read by `DisplayMap::fold_candidates`.
     pub(super) fn fold_candidates(&self) -> &[FoldRange] {
         &self.candidates
     }

@@ -86,7 +86,6 @@ impl StickyScroll {
             return Vec::new();
         }
         let blocks: Vec<(usize, usize)> = editor
-            .display_map()
             .fold_candidates()
             .iter()
             .map(|range| (range.start_line, range.end_line))

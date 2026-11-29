@@ -101,9 +101,10 @@ mod web_preview;
 mod writing;
 
 pub(crate) use editing::{
-    CopyLinesDown, CopyLinesUp, DeleteLines, EDITOR_CONTEXT, Fold, FoldAll, InsertLineAfter,
-    InsertLineBefore, MoveLinesDown, MoveLinesUp, ToggleBlockComment, ToggleLineComment,
-    ToggleWordWrap, Unfold, UnfoldAll, ZoomIn, ZoomOut, ZoomReset,
+    CopyLinesDown, CopyLinesUp, DeleteLines, EDITOR_CONTEXT, Fold, FoldAll, FoldLevel1, FoldLevel2,
+    FoldLevel3, FoldLevel4, FoldLevel5, FoldLevel6, FoldLevel7, InsertLineAfter, InsertLineBefore,
+    MoveLinesDown, MoveLinesUp, ToggleBlockComment, ToggleLineComment, ToggleWordWrap, Unfold,
+    UnfoldAll, ZoomIn, ZoomOut, ZoomReset,
 };
 pub(crate) use navigation::{GoToLine, QuickOpen};
 

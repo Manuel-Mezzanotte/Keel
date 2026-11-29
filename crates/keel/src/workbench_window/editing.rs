@@ -30,7 +30,14 @@ actions!(
         Fold,
         Unfold,
         FoldAll,
-        UnfoldAll
+        UnfoldAll,
+        FoldLevel1,
+        FoldLevel2,
+        FoldLevel3,
+        FoldLevel4,
+        FoldLevel5,
+        FoldLevel6,
+        FoldLevel7
     ]
 );
 
@@ -102,7 +109,7 @@ impl Workbench {
         };
         editor.update(cx, |editor, cx| {
             let line = editor.cursor_position().line as usize;
-            let candidates = editor.display_map().fold_candidates().to_vec();
+            let candidates = editor.fold_candidates().to_vec();
             let folded: Vec<usize> = editor
                 .display_map()
                 .folded_ranges()
@@ -113,7 +120,7 @@ impl Workbench {
             match (fold, all) {
                 (Some(true), true) => {
                     for candidate in &candidates {
-                        editor.set_folded_at_line(candidate.start_line, true, cx);
+                        editor.set_folded(candidate.start_line, true, cx);
                     }
                     // The cursor goes to the outermost fold hiding it.
                     moved_to = candidates
@@ -134,7 +141,7 @@ impl Workbench {
                         })
                         .min_by_key(|range| range.end_line - range.start_line)
                     {
-                        editor.set_folded_at_line(range.start_line, true, cx);
+                        editor.set_folded(range.start_line, true, cx);
                         moved_to = (range.start_line != line).then_some(range.start_line);
                     }
                 }
@@ -147,13 +154,35 @@ impl Workbench {
                         .min_by_key(|range| range.end_line - range.start_line)
                         .cloned()
                     {
-                        editor.set_folded_at_line(range.start_line, false, cx);
+                        editor.set_folded(range.start_line, false, cx);
                     }
                 }
             }
             if let Some(start) = moved_to {
                 let position = gpui_component::input::Position::new(start as u32, 0);
                 editor.set_cursor_position(position, window, cx);
+            }
+        });
+    }
+
+    /// Folds the blocks at one nesting level and opens the others, as VS
+    /// Code's Cmd+K Cmd+1 to 7. The block with the cursor stays open.
+    fn fold_level(&mut self, level: usize, cx: &mut Context<Self>) {
+        let Some(editor) = self.active_editor() else {
+            return;
+        };
+        editor.update(cx, |editor, cx| {
+            editor.fold_at_level(level, cx);
+            let line = editor.cursor_position().line as usize;
+            let hiding: Vec<usize> = editor
+                .display_map()
+                .folded_ranges()
+                .iter()
+                .filter(|range| range.start_line < line && line <= range.end_line)
+                .map(|range| range.start_line)
+                .collect();
+            for start in hiding {
+                editor.set_folded(start, false, cx);
             }
         });
     }
@@ -341,6 +370,13 @@ impl Workbench {
             cx.listener(|this, _: &FoldAll, window, cx| this.fold(Some(true), true, window, cx)),
         )
         .on_action(cx.listener(|this, _: &UnfoldAll, window, cx| this.fold(None, true, window, cx)))
+        .on_action(cx.listener(|this, _: &FoldLevel1, _, cx| this.fold_level(1, cx)))
+        .on_action(cx.listener(|this, _: &FoldLevel2, _, cx| this.fold_level(2, cx)))
+        .on_action(cx.listener(|this, _: &FoldLevel3, _, cx| this.fold_level(3, cx)))
+        .on_action(cx.listener(|this, _: &FoldLevel4, _, cx| this.fold_level(4, cx)))
+        .on_action(cx.listener(|this, _: &FoldLevel5, _, cx| this.fold_level(5, cx)))
+        .on_action(cx.listener(|this, _: &FoldLevel6, _, cx| this.fold_level(6, cx)))
+        .on_action(cx.listener(|this, _: &FoldLevel7, _, cx| this.fold_level(7, cx)))
         .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(1., cx)))
         .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(-1., cx)))
         .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0., cx)))
@@ -454,6 +490,31 @@ mod tests {
         assert_eq!(folded(&view, cx), [0, 5]);
         cx.simulate_keystrokes("cmd-k cmd-j");
         assert_eq!(folded(&view, cx), Vec::<usize>::new());
+    }
+
+    #[gpui::test]
+    fn blocks_fold_by_level_and_the_cursor_stays_in_view(cx: &mut TestAppContext) {
+        let code = "class A {\n  a() {\n    one();\n  }\n  b() {\n    two();\n  }\n}\n\nclass B {\n  c() {\n    three();\n  }\n}\n";
+        let (_folder, _path, view, cx) = window_on(cx, "app.ts", code);
+        let folded = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |view, cx| {
+                view.panes[view.active]
+                    .editor
+                    .read(cx)
+                    .display_map()
+                    .folded_ranges()
+                    .iter()
+                    .map(|range| range.start_line)
+                    .collect::<Vec<_>>()
+            })
+        };
+        cx.run_until_parked();
+        // Level 2, the methods: the cursor is on the first line, outside them.
+        cx.simulate_keystrokes("cmd-k cmd-2");
+        assert_eq!(folded(&view, cx), [1, 4, 10]);
+        // Level 1, the classes, with the cursor inside class A: it stays open.
+        cx.simulate_keystrokes("cmd-k cmd-j down down cmd-k cmd-1");
+        assert_eq!(folded(&view, cx), [9]);
     }
 
     #[gpui::test]

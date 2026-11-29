@@ -66,7 +66,10 @@ use crate::workbench_window::{
     OpenClaudeCodeInPanel, RenameTerminal, RunNpmScript, SplitTerminal, TERMINAL_CONTEXT,
     ToggleMaximizedPanel,
 };
-use crate::workbench_window::{Fold, FoldAll, Unfold, UnfoldAll};
+use crate::workbench_window::{
+    Fold, FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, FoldLevel6,
+    FoldLevel7, Unfold, UnfoldAll,
+};
 use crate::workbench_window::{FormatDocument, OrganizeImports, ShowGitGraph};
 use crate::workbench_window::{GoBack, GoForward, GoToLastEdit, RecentEditors, ShowRecentPlaces};
 use crate::workbench_window::{
@@ -1093,6 +1096,48 @@ pub const COMMANDS: &[KeelCommand] = &[
         context: Some(EDITOR_CONTEXT),
     },
     KeelCommand {
+        id: "editor.foldLevel1",
+        action: || Box::new(FoldLevel1),
+        default_key: Some("cmd+k cmd+1"),
+        context: Some(EDITOR_CONTEXT),
+    },
+    KeelCommand {
+        id: "editor.foldLevel2",
+        action: || Box::new(FoldLevel2),
+        default_key: Some("cmd+k cmd+2"),
+        context: Some(EDITOR_CONTEXT),
+    },
+    KeelCommand {
+        id: "editor.foldLevel3",
+        action: || Box::new(FoldLevel3),
+        default_key: Some("cmd+k cmd+3"),
+        context: Some(EDITOR_CONTEXT),
+    },
+    KeelCommand {
+        id: "editor.foldLevel4",
+        action: || Box::new(FoldLevel4),
+        default_key: Some("cmd+k cmd+4"),
+        context: Some(EDITOR_CONTEXT),
+    },
+    KeelCommand {
+        id: "editor.foldLevel5",
+        action: || Box::new(FoldLevel5),
+        default_key: Some("cmd+k cmd+5"),
+        context: Some(EDITOR_CONTEXT),
+    },
+    KeelCommand {
+        id: "editor.foldLevel6",
+        action: || Box::new(FoldLevel6),
+        default_key: Some("cmd+k cmd+6"),
+        context: Some(EDITOR_CONTEXT),
+    },
+    KeelCommand {
+        id: "editor.foldLevel7",
+        action: || Box::new(FoldLevel7),
+        default_key: Some("cmd+k cmd+7"),
+        context: Some(EDITOR_CONTEXT),
+    },
+    KeelCommand {
         id: "editor.action.blockComment",
         action: || Box::new(ToggleBlockComment),
         default_key: Some("shift+alt+a"),
@@ -1762,7 +1807,7 @@ mod tests {
         let (bindings, warnings) =
             read_user_bindings(Path::new("/nonexistent/keel/keybindings.json"));
         assert!(bindings.is_empty() && warnings.is_empty());
-        assert_eq!(keel_bindings(&[]).len(), 133);
+        assert_eq!(keel_bindings(&[]).len(), 140);
     }
 
     #[test]

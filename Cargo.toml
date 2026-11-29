@@ -11,13 +11,13 @@ publish = false
 [workspace.dependencies]
 # UI framework. gpui-component is built on the `gpui-pre` snapshot of Zed's
 # GPUI, so the app must use the very same crate and version.
-gpui = { package = "gpui-pre", version = "=0.3.12" }
+gpui = { package = "gpui-pre", version = "=0.3.14" }
 # Grammars for the languages of phases 6 (web and Rust) and 11 (the others).
 # JSON is always built in; XML, Dockerfile and `.properties` come from
 # their own crates in `language`.
 # The editor engine under gpui-component, for what it does not re-export.
-gpui-base = "=0.10.0"
-gpui-component = { version = "=0.10.0", features = [
+gpui-base = "=0.11.0"
+gpui-component = { version = "=0.11.0", features = [
     "tree-sitter-typescript",
     "tree-sitter-tsx",
     "tree-sitter-javascript",
@@ -38,9 +38,9 @@ gpui-component = { version = "=0.10.0", features = [
     "tree-sitter-make",
 ] }
 # The macOS platform for GPUI; `font-kit` is needed to draw any text.
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.12", features = ["font-kit"] }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["font-kit"] }
 # Icons used by gpui-component (search panel, folding chevrons...).
-gpui-kit-assets = "=0.10.0"
+gpui-kit-assets = "=0.11.0"
 
 # Extensions: V8 through deno_core, VSIX packages, messages
 anyhow = "1.0.104"
@@ -133,7 +133,7 @@ opt-level = 2
 [profile.release]
 lto = "thin"
 
-# A copy of gpui-base 0.10.0 with a few functions made public that Keel
+# A copy of gpui-base 0.11.0 with a few functions made public that Keel
 # needs and the published crate keeps private (keyboard folds, all the
 # selections, regex search). Each change is marked `KEEL:` and listed in
 # vendor/gpui-base/KEEL.md; on a new version, copy it again and redo them.
