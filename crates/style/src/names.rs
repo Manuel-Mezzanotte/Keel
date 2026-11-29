@@ -217,6 +217,19 @@ impl Piece {
         }
     }
 
+    /// Whether Keel hides it for `display: none`: pieces you can do
+    /// without, as the status bar or the minimap.
+    pub fn hides(self) -> bool {
+        matches!(
+            self,
+            Piece::Statusbar
+                | Piece::ActivityBar
+                | Piece::Tabs
+                | Piece::Breadcrumbs
+                | Piece::Minimap
+        )
+    }
+
     /// Whether `display: none` may hide it. The editor, the Settings and
     /// the palette stay, so that a file can always be mended from Keel.
     pub fn can_hide(self) -> bool {
@@ -357,7 +370,6 @@ const BREADCRUMBS: &[Property] = &[
     Property::FontSize,
     Property::FontWeight,
     Property::FontStyle,
-    Property::Display,
 ];
 
 /// Old names of pieces that were renamed, and the piece they name now.

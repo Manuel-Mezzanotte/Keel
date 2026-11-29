@@ -242,18 +242,20 @@ impl Sheet {
                 };
                 for selector in &selectors {
                     let piece = selector.piece();
-                    if !piece.properties().contains(&property) {
-                        problem(ProblemKind::NotUsed {
-                            property: property.name(),
-                            piece: piece.name(),
-                        });
-                    } else if property == Property::Display
+                    let display = property == Property::Display;
+                    if display
                         && !piece.can_hide()
                         && fields
                             .iter()
                             .any(|(_, value)| *value == Value::Shown(false))
                     {
                         problem(ProblemKind::CannotHide {
+                            piece: piece.name(),
+                        });
+                    } else if !piece.properties().contains(&property) && !(display && piece.hides())
+                    {
+                        problem(ProblemKind::NotUsed {
+                            property: property.name(),
                             piece: piece.name(),
                         });
                     }
@@ -860,13 +862,7 @@ mod tests {
                         name: "--nothing".into()
                     }
                 ),
-                (
-                    10,
-                    ProblemKind::NotUsed {
-                        property: "display",
-                        piece: "editor"
-                    }
-                ),
+                (10, ProblemKind::CannotHide { piece: "editor" }),
                 (11, ProblemKind::Selector { text: "div".into() }),
                 (
                     12,

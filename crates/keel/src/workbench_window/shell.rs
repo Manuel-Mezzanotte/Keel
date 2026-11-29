@@ -888,7 +888,10 @@ impl Workbench {
                 crate::user_style::refinement(&[style::Piece::Sidebar], style::States::NONE, cx)
                     .as_ref(),
             )
-            .child(switch)
+            .when(
+                !crate::user_style::hidden(&[style::Piece::Sidebar, style::Piece::ActivityBar], cx),
+                |sidebar| sidebar.child(switch),
+            )
             .child(content);
         // Drag the edge to resize, double-click it to go back to the first
         // width. In the floating style the handle is the gap on the right,
@@ -1733,6 +1736,7 @@ impl Workbench {
             let stacked = index > 0 && self.groups[index - 1].column == group.column;
             let bar_states = style::States::NONE.with(style::States::FOCUSED, index == self.active);
             let bar = crate::user_style::refinement(&[style::Piece::Tabs], bar_states, cx);
+            let tabs_hidden = crate::user_style::hidden(&[style::Piece::Tabs], cx);
             div()
                 .flex_1()
                 .min_w_0()
@@ -1744,77 +1748,84 @@ impl Workbench {
                 .when(stacked, |pane| {
                     pane.border_t_1().border_color(colors.border)
                 })
-                .child(
-                    div()
-                        .when(!wrap_tabs, |bar| bar.h(px(look.bar_height())))
-                        .when(wrap_tabs, |bar| bar.min_h(px(look.bar_height())))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .when(!flat, |strip| strip.pr_2())
-                        .when(flat, |strip| strip.bg(colors.panel))
-                        .restyle(bar.as_ref())
-                        .child(
-                            div()
-                                .id(("tab-strip", index))
-                                .when(!wrap_tabs, |strip| strip.h_full().overflow_x_scroll())
-                                // `workbench.editor.wrapTabs`: rows of tabs.
-                                .when(wrap_tabs, |strip| strip.flex_wrap().py_1().gap_y_1())
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .items_center()
-                                .when(!flat, |strip| strip.px_2().gap_0p5())
-                                .track_scroll(&self.groups[index].scroll)
-                                // Dropped after the last tab: at the end.
-                                .on_drop(cx.listener(
-                                    move |this, dragged: &super::tabs::DraggedTab, window, cx| {
-                                        let end = this
-                                            .groups
-                                            .get(index)
-                                            .map_or(0, |group| group.tabs.len());
-                                        this.move_tab(
-                                            dragged.group,
-                                            dragged.index,
-                                            index,
-                                            end,
-                                            window,
-                                            cx,
-                                        )
-                                    },
-                                ))
-                                .children(tabs)
-                                // The strip's line goes on after the last tab;
-                                // a double click there makes a new file.
-                                .child(
-                                    div()
-                                        .id(("tab-strip-end", index))
-                                        .flex_1()
-                                        .min_w(px(8.))
-                                        .h_full()
-                                        .when(flat, |end| {
-                                            end.border_b_1().border_color(colors.border)
-                                        })
-                                        .on_click(cx.listener(
-                                            |this, event: &gpui::ClickEvent, window, cx| {
-                                                if event.click_count() >= 2 {
-                                                    this.new_file(window, cx);
-                                                }
-                                            },
-                                        )),
-                                ),
-                        )
-                        .children(self.render_preview_button(index, cx).map(|button| {
-                            div()
-                                .flex_none()
-                                .h_full()
-                                .px_1()
-                                .flex()
-                                .items_center()
-                                .when(flat, |area| area.border_b_1().border_color(colors.border))
-                                .child(button)
-                        })),
-                )
+                .when(!tabs_hidden, |pane| {
+                    pane.child(
+                        div()
+                            .when(!wrap_tabs, |bar| bar.h(px(look.bar_height())))
+                            .when(wrap_tabs, |bar| bar.min_h(px(look.bar_height())))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .when(!flat, |strip| strip.pr_2())
+                            .when(flat, |strip| strip.bg(colors.panel))
+                            .restyle(bar.as_ref())
+                            .child(
+                                div()
+                                    .id(("tab-strip", index))
+                                    .when(!wrap_tabs, |strip| strip.h_full().overflow_x_scroll())
+                                    // `workbench.editor.wrapTabs`: rows of tabs.
+                                    .when(wrap_tabs, |strip| strip.flex_wrap().py_1().gap_y_1())
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .items_center()
+                                    .when(!flat, |strip| strip.px_2().gap_0p5())
+                                    .track_scroll(&self.groups[index].scroll)
+                                    // Dropped after the last tab: at the end.
+                                    .on_drop(cx.listener(
+                                        move |this,
+                                              dragged: &super::tabs::DraggedTab,
+                                              window,
+                                              cx| {
+                                            let end = this
+                                                .groups
+                                                .get(index)
+                                                .map_or(0, |group| group.tabs.len());
+                                            this.move_tab(
+                                                dragged.group,
+                                                dragged.index,
+                                                index,
+                                                end,
+                                                window,
+                                                cx,
+                                            )
+                                        },
+                                    ))
+                                    .children(tabs)
+                                    // The strip's line goes on after the last tab;
+                                    // a double click there makes a new file.
+                                    .child(
+                                        div()
+                                            .id(("tab-strip-end", index))
+                                            .flex_1()
+                                            .min_w(px(8.))
+                                            .h_full()
+                                            .when(flat, |end| {
+                                                end.border_b_1().border_color(colors.border)
+                                            })
+                                            .on_click(cx.listener(
+                                                |this, event: &gpui::ClickEvent, window, cx| {
+                                                    if event.click_count() >= 2 {
+                                                        this.new_file(window, cx);
+                                                    }
+                                                },
+                                            )),
+                                    ),
+                            )
+                            .children(self.render_preview_button(index, cx).map(|button| {
+                                div()
+                                    .flex_none()
+                                    .h_full()
+                                    .px_1()
+                                    .flex()
+                                    .items_center()
+                                    .when(flat, |area| {
+                                        area.border_b_1().border_color(colors.border)
+                                    })
+                                    .child(button)
+                            })),
+                    )
+                })
                 .when_some(
                     self.render_breadcrumbs(index, colors, cx),
                     |pane, crumbs| pane.child(crumbs),
@@ -1902,7 +1913,9 @@ impl Workbench {
                                     .children(self.render_line_hints(index, cx))
                                     .children(pane.sticky.clone()),
                             )
-                            .children(pane.minimap.clone())
+                            .children(pane.minimap.clone().filter(|_| {
+                                !crate::user_style::hidden(&[style::Piece::Minimap], cx)
+                            }))
                             .children(self.render_hunk_bar(index, colors, cx))
                             .children(self.render_find_bar(index, colors, cx))
                             .children(self.render_signature_help(index, colors, cx)),
@@ -2859,7 +2872,10 @@ impl Render for Workbench {
             )
             .child(toolbar)
             .child(body)
-            .child(status)
+            .when(
+                !crate::user_style::hidden(&[style::Piece::Statusbar], cx),
+                |root| root.child(status),
+            )
             .children(notice_center)
             .children(self.render_blame_card(colors, cx))
             .children(self.render_diff_edit(colors, cx))
