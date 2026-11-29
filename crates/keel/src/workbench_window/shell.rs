@@ -561,6 +561,10 @@ impl Workbench {
         } else {
             keys_for(&ShowCommands, window)
         };
+        let search_piece = [style::Piece::Titlebar, style::Piece::FileSearch];
+        let search_look = crate::user_style::refinement(&search_piece, style::States::NONE, cx);
+        let search_hover =
+            crate::user_style::hover_refinement(&search_piece, style::States::NONE, cx);
         let search = div()
             .id("toolbar-search")
             .w_full()
@@ -581,11 +585,13 @@ impl Workbench {
             })
             .text_sm()
             .text_color(colors.faint)
+            .restyle(search_look.as_ref())
             .cursor_pointer()
             .hover(|search| {
                 search
                     .text_color(colors.muted)
                     .border_color(colors.accent.opacity(0.5))
+                    .restyle(search_hover.as_ref())
             })
             .on_click(cx.listener(|this, _, window, cx| this.quick_open(window, cx)))
             .child(Icon::new(IconName::Search).small())

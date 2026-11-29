@@ -42,8 +42,6 @@ pub enum Piece {
     /// The panel at the bottom: terminal, output, problems.
     BottomPanel,
     Terminal,
-    Output,
-    Problems,
     Statusbar,
     /// Claude's panel.
     Claude,
@@ -57,17 +55,10 @@ pub enum Piece {
     Tool,
     /// The box you write to Claude in.
     Composer,
-    /// The command palette and the file search (⌘⇧P, ⌘P).
-    Palette,
-    Menu,
-    Notification,
-    Tooltip,
-    /// The Settings page.
-    Settings,
 }
 
 impl Piece {
-    pub const ALL: [Piece; 36] = [
+    pub const ALL: [Piece; 29] = [
         Piece::Root,
         Piece::Window,
         Piece::Titlebar,
@@ -90,8 +81,6 @@ impl Piece {
         Piece::Minimap,
         Piece::BottomPanel,
         Piece::Terminal,
-        Piece::Output,
-        Piece::Problems,
         Piece::Statusbar,
         Piece::Claude,
         Piece::Message,
@@ -99,11 +88,6 @@ impl Piece {
         Piece::Thinking,
         Piece::Tool,
         Piece::Composer,
-        Piece::Palette,
-        Piece::Menu,
-        Piece::Notification,
-        Piece::Tooltip,
-        Piece::Settings,
     ];
 
     /// The name in the file: `.tab` is `tab`; `:root` is `root`.
@@ -131,8 +115,6 @@ impl Piece {
             Piece::Minimap => "minimap",
             Piece::BottomPanel => "bottom-panel",
             Piece::Terminal => "terminal",
-            Piece::Output => "output",
-            Piece::Problems => "problems",
             Piece::Statusbar => "statusbar",
             Piece::Claude => "claude",
             Piece::Message => "message",
@@ -140,11 +122,6 @@ impl Piece {
             Piece::Thinking => "thinking",
             Piece::Tool => "tool",
             Piece::Composer => "composer",
-            Piece::Palette => "palette",
-            Piece::Menu => "menu",
-            Piece::Notification => "notification",
-            Piece::Tooltip => "tooltip",
-            Piece::Settings => "settings",
         }
     }
 
@@ -207,6 +184,7 @@ impl Piece {
                 PANEL
             }
             Piece::Row
+            | Piece::FileSearch
             | Piece::Tab
             | Piece::Statusbar
             | Piece::Message
@@ -216,7 +194,9 @@ impl Piece {
             | Piece::Composer => TEXT_BOX,
             Piece::Breadcrumbs => BREADCRUMBS,
             Piece::Editor | Piece::Terminal => &[FontFamily, FontSize],
-            _ => &[],
+            // The line numbers' colour, and the current line's with .active.
+            Piece::Gutter => &[Color, Background],
+            Piece::Minimap => &[],
         }
     }
 
@@ -233,13 +213,11 @@ impl Piece {
         )
     }
 
-    /// Whether `display: none` may hide it. The editor, the Settings and
-    /// the palette stay, so that a file can always be mended from Keel.
+    /// Whether `display: none` may hide it. The editor stays, so that a
+    /// file can always be mended from Keel; the Settings and the palette are
+    /// no pieces of the file at all.
     pub fn can_hide(self) -> bool {
-        !matches!(
-            self,
-            Piece::Root | Piece::Window | Piece::Editor | Piece::Settings | Piece::Palette
-        )
+        !matches!(self, Piece::Root | Piece::Window | Piece::Editor)
     }
 }
 

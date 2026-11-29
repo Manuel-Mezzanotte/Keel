@@ -352,9 +352,25 @@ pub(crate) fn apply_to_theme(cx: &mut App) {
         family(Piece::Root).unwrap_or(base_fonts.0.clone()),
         family(Piece::Editor).unwrap_or(base_fonts.1.clone()),
     );
+    // The line numbers: their colour, the current line's, the margin's.
+    let gutter = |states| {
+        sheet
+            .as_ref()
+            .map(|sheet| sheet.style(&[Piece::Editor, Piece::Gutter], states))
+            .unwrap_or_default()
+    };
+    let (numbers, current) = (gutter(States::NONE), gutter(States::ACTIVE));
+    let gutter_colors = (
+        numbers.color(Field::Color),
+        current.color(Field::Color),
+        numbers.color(Field::Background),
+    );
     let theme = Theme::global(cx);
     let palette = sheet.as_ref().map_or(&[][..], |sheet| sheet.palette());
-    if palette.is_empty() && (&theme.font_family, &theme.mono_font_family) == (&fonts.0, &fonts.1) {
+    if palette.is_empty()
+        && gutter_colors == (None, None, None)
+        && (&theme.font_family, &theme.mono_font_family) == (&fonts.0, &fonts.1)
+    {
         return;
     }
     let palette = palette.to_vec();
@@ -364,6 +380,20 @@ pub(crate) fn apply_to_theme(cx: &mut App) {
         for (name, color) in palette {
             let value = hsla(color, theme);
             set_palette(theme, name, value);
+        }
+        if gutter_colors != (None, None, None) {
+            let mut code = (*theme.highlight_theme).clone();
+            let (number, active, background) = gutter_colors;
+            if let Some(color) = number {
+                code.style.editor_line_number = Some(hsla(color, theme));
+            }
+            if let Some(color) = active {
+                code.style.editor_active_line_number = Some(hsla(color, theme));
+            }
+            if let Some(color) = background {
+                code.style.editor_gutter_background = Some(hsla(color, theme));
+            }
+            theme.highlight_theme = Arc::new(code);
         }
     });
 }
@@ -832,7 +862,9 @@ mod tests {
             ".tab.active { height: 30px; background: var(--accent); }\n\
              .tab:hover { color: #ffffff; }\n\
              .breadcrumbs { display: none; }\n\
-             .view-header { text-transform: none; }\n",
+             .view-header { text-transform: none; }\n\
+             .gutter { color: #123456; }\n\
+             .gutter.active { color: #abcdef; }\n",
         )
         .unwrap();
         cx.update(|cx| {
@@ -851,6 +883,10 @@ mod tests {
             assert_eq!(hovered.text.color, Some(rgb(0xffffff).into()));
             assert!(hover_refinement(&[Piece::Statusbar], States::NONE, cx).is_none());
             assert!(hidden(&[Piece::Breadcrumbs], cx));
+            // The line numbers come from the theme of the code's colours.
+            let code = &cx.theme().highlight_theme.style;
+            assert_eq!(code.editor_line_number, Some(rgb(0x123456).into()));
+            assert_eq!(code.editor_active_line_number, Some(rgb(0xabcdef).into()));
             assert_eq!(
                 transform(&[Piece::Sidebar, Piece::ViewHeader], cx),
                 Some(Transform::None)

@@ -42,3 +42,6 @@
 .claude .tool { background: #241c16; border-radius: 4px; }
 
 .editor { font-size: 15px; }
+.gutter { color: #6b5a4a; }
+.gutter.active { color: var(--accent); }
+.file-search { border-radius: 4px; background: #15110d; }
