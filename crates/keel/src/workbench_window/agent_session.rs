@@ -140,9 +140,9 @@ impl Workbench {
         ) else {
             return;
         };
-        let id = self
-            .agent_option(&id)
-            .map_or(id.clone(), |option| option.id.clone());
+        let (id, before) = self.agent_option(&id).map_or((id.clone(), None), |option| {
+            (option.id.clone(), option.current.clone())
+        });
         self.agent_option_changed(&id, value.clone());
         let changed = agent.set_config_option(&session, &id, &value);
         cx.spawn(async move |this, cx| {
@@ -150,7 +150,14 @@ impl Workbench {
             this.update(cx, |this, cx| {
                 match changed {
                     Ok(answer) => this.apply_agent_options(&answer),
-                    Err(error) => this.agent_panel.notice = Some(format!("{error:#}")),
+                    // Not changed: the card shows again what holds, such as a
+                    // model that needs usage credits.
+                    Err(error) => {
+                        if let Some(before) = before {
+                            this.agent_option_changed(&id, before);
+                        }
+                        this.agent_panel.notice = Some(format!("{error:#}"));
+                    }
                 }
                 cx.notify();
             })

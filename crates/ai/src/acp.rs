@@ -20,7 +20,7 @@ pub const PROTOCOL_VERSION: u64 = 1;
 
 /// The adapter for Claude Code, pinned like the language servers.
 pub const ADAPTER_PACKAGE: &str = "@agentclientprotocol/claude-agent-acp";
-pub const ADAPTER_VERSION: &str = "0.107.3";
+pub const ADAPTER_VERSION: &str = "0.113.0";
 const ADAPTER_PROGRAM: &str = "claude-agent-acp";
 
 /// Where Keel installs the adapter, inside its `servers` folder.
@@ -97,9 +97,24 @@ pub struct AgentError {
     pub data: Value,
 }
 
+impl AgentError {
+    /// What went wrong in words, when the agent says it beside the code:
+    /// `{ "details": "API error: 429 Usage credits are required…" }`.
+    pub fn details(&self) -> Option<&str> {
+        self.data["details"]
+            .as_str()
+            .or(self.data.as_str())
+            .map(str::trim)
+            .filter(|details| !details.is_empty())
+    }
+}
+
 impl std::fmt::Display for AgentError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{} ({})", self.message, self.code)
+        match self.details() {
+            Some(details) => formatter.write_str(details),
+            None => write!(formatter, "{} ({})", self.message, self.code),
+        }
     }
 }
 
@@ -291,17 +306,28 @@ impl Agent {
     /// `initialize`: Keel reads and writes files for the agent, so its edits
     /// pass through the editor; no terminal of its own for the agent, but
     /// one for logging in, which the agent names (`terminal-auth`).
-    pub fn initialize(&self) -> impl Future<Output = Result<Value>> + use<> {
+    /// `suggestions`: Claude guesses the next message after each answer
+    /// (`prompt_suggestions_update`), which costs a request per turn.
+    pub fn initialize(&self, suggestions: bool) -> impl Future<Output = Result<Value>> + use<> {
+        let mut capabilities = json!({
+            "fs": { "readTextFile": true, "writeTextFile": true },
+            "terminal": false,
+            "auth": { "terminal": true },
+            // Commands' output while they run, in pieces to add.
+            "_meta": {
+                "terminal-auth": true,
+                "terminal_output": true,
+                "terminal_output_delta": true,
+            },
+        });
+        if suggestions {
+            capabilities["session"] = json!({ "promptSuggestions": {} });
+        }
         self.request(
             "initialize",
             json!({
                 "protocolVersion": PROTOCOL_VERSION,
-                "clientCapabilities": {
-                    "fs": { "readTextFile": true, "writeTextFile": true },
-                    "terminal": false,
-                    "auth": { "terminal": true },
-                    "_meta": { "terminal-auth": true },
-                },
+                "clientCapabilities": capabilities,
                 "clientInfo": { "name": "keel", "title": "Keel", "version": env!("CARGO_PKG_VERSION") },
             }),
         )
@@ -471,6 +497,25 @@ mod tests {
     use futures::{FutureExt as _, StreamExt as _};
 
     use super::*;
+
+    #[test]
+    fn an_error_says_what_went_wrong() {
+        let error = AgentError {
+            code: -32603,
+            message: "Internal error".into(),
+            data: json!({ "details": "API error: 429 Usage credits are required for this model · model not changed" }),
+        };
+        assert_eq!(
+            error.to_string(),
+            "API error: 429 Usage credits are required for this model · model not changed"
+        );
+        let bare = AgentError {
+            code: -32603,
+            message: "Internal error".into(),
+            data: Value::Null,
+        };
+        assert_eq!(bare.to_string(), "Internal error (-32603)");
+    }
     use crate::thread::{Entry, Thread, ToolStatus};
 
     /// Runs `work` while answering the agent: files are read from disk and
@@ -530,7 +575,7 @@ mod tests {
             &mut events,
             &mut thread,
             "allow",
-            agent.initialize(),
+            agent.initialize(true),
         )
         .unwrap();
         assert_eq!(initialized["agentCapabilities"]["loadSession"], true);
@@ -628,7 +673,7 @@ mod tests {
             &mut events,
             &mut thread,
             "allow",
-            agent.initialize(),
+            agent.initialize(true),
         )
         .unwrap();
         let session = drive(
@@ -689,7 +734,7 @@ mod tests {
             &mut events,
             &mut thread,
             "reject",
-            agent.initialize(),
+            agent.initialize(true),
         )
         .unwrap();
         println!(
@@ -724,7 +769,64 @@ mod tests {
             "session/list: {}",
             format!("{listed:?}").chars().take(600).collect::<String>()
         );
-        println!("commands: {}", thread.commands.len());
+        println!(
+            "commands: {}, /plugin among them: {}",
+            thread.commands.len(),
+            thread.commands.iter().any(|(name, _)| name == "plugin")
+        );
+        // The reasoning levels follow the model: each switch answers with
+        // every option, the effort's levels being the new model's.
+        let efforts = |answer: &Value| {
+            crate::session_meta::config_options(answer)
+                .into_iter()
+                .map(|option| {
+                    let values: Vec<String> = option
+                        .values
+                        .iter()
+                        .map(|value| value.value.clone())
+                        .collect();
+                    format!(
+                        "{} ({}) = {:?} of {values:?}",
+                        option.id,
+                        option.category.unwrap_or_default(),
+                        option.current
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        if let Ok(opened) = &session {
+            let id = opened["sessionId"].as_str().unwrap_or_default().to_owned();
+            println!("options: {:#?}", efforts(opened));
+            let models = crate::session_meta::config_options(opened)
+                .into_iter()
+                .find(|option| option.id == "model");
+            if let Some(models) = models {
+                let original = models.current.clone().unwrap_or_default();
+                for model in models.values.iter().map(|value| value.value.clone()) {
+                    let answer = drive(
+                        &agent,
+                        &mut events,
+                        &mut thread,
+                        "reject",
+                        agent.set_config_option(&id, "model", &model),
+                    );
+                    match answer {
+                        Ok(answer) => println!("{model}: {:#?}", efforts(&answer)),
+                        Err(error) => println!(
+                            "{model}: {error:#} {:?}",
+                            error.downcast_ref::<AgentError>().map(|error| &error.data)
+                        ),
+                    }
+                }
+                let _ = drive(
+                    &agent,
+                    &mut events,
+                    &mut thread,
+                    "reject",
+                    agent.set_config_option(&id, "model", &original),
+                );
+            }
+        }
         // The memory of the adapter and of the programs it started.
         let pid = agent.pid().unwrap();
         let output = Command::new("/bin/ps")

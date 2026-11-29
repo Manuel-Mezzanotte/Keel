@@ -129,7 +129,9 @@ fn section_of(key: &str) -> Option<(&'static str, &'static str)> {
         "files.hotExit" | "window.restoreWindows" | super::notices::HIDDEN_SETTING => {
             ("Finestre", "Windows")
         }
-        super::agent_panel::KEEP_AWAKE_SETTING => ("Claude", "Claude"),
+        super::agent_panel::KEEP_AWAKE_SETTING | super::agent_panel::PROMPT_SUGGESTIONS_SETTING => {
+            ("Claude", "Claude")
+        }
         "explorer.autoReveal"
         | "explorer.compactFolders"
         | "explorer.fileNesting.enabled"

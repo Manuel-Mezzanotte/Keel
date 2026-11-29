@@ -531,6 +531,17 @@ pub(super) const CATALOG: &[Entry] = &[
         ),
     },
     Entry {
+        key: super::agent_panel::PROMPT_SUGGESTIONS_SETTING,
+        page: Page::Files,
+        kind: Kind::Switch,
+        default: "true",
+        title: ("Prossimo messaggio suggerito", "Next Message Suggested"),
+        description: (
+            "Dopo ogni risposta Claude propone il messaggio che potresti mandare, in grigio nel campo: Tab o → lo scrive. Costa una richiesta in più a ogni turno. Spento, il suggerimento sparisce subito e Claude smette di prepararlo dalla prossima volta che parte.",
+            "After each answer Claude proposes the message you might send, in grey in the box: Tab or → writes it. It costs one more request each turn. Turned off, the suggestion goes at once and Claude stops making it from the next time it starts.",
+        ),
+    },
+    Entry {
         key: "explorer.autoReveal",
         page: Page::Files,
         kind: Kind::Switch,

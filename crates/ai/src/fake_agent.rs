@@ -43,6 +43,8 @@ struct Fake {
     queued: Vec<Value>,
     /// Titles given with `session/set_title`, by session.
     titles: Vec<(String, String)>,
+    /// The client takes the next message suggested (`session.promptSuggestions`).
+    suggests: bool,
 }
 
 impl Fake {
@@ -163,6 +165,27 @@ impl Fake {
                 json!({ "sessionUpdate": "tool_call", "toolCallId": "run-2", "kind": "search",
                 "title": "grep -n \"fn render\" crates/keel/src", "status": "completed" }),
             );
+            // A command whose output comes while it runs, as the adapter
+            // sends it to a client that asked for `terminal_output_delta`.
+            self.update(
+                &session,
+                json!({ "sessionUpdate": "tool_call", "toolCallId": "run-3", "kind": "execute",
+                "title": "cargo test -p editor", "status": "in_progress",
+                "content": [{ "type": "terminal", "terminalId": "run-3" }],
+                "_meta": { "terminal_info": { "terminal_id": "run-3" } } }),
+            );
+            for line in [
+                "running 3 tests\n",
+                "test encoding::utf8 ... ok\n",
+                "test encoding::utf16 ... ok\n",
+                "test lines::join ... ok\n",
+                "\ntest result: ok. 3 passed; 0 failed\n",
+            ] {
+                self.update(&session, json!({ "sessionUpdate": "tool_call_update", "toolCallId": "run-3",
+                    "_meta": { "terminal_output_delta": { "terminal_id": "run-3", "data": line } } }));
+            }
+            self.update(&session, json!({ "sessionUpdate": "tool_call_update", "toolCallId": "run-3", "status": "completed",
+                "_meta": { "terminal_exit": { "terminal_id": "run-3", "exit_code": 0, "signal": null } } }));
             "Fatto: il comando ha letto il file.".to_owned()
         } else if text.trim() == "plan" {
             let plan = "# Piano\n\n1. Leggi il file\n2. Cambia il prezzo";
@@ -225,6 +248,14 @@ impl Fake {
             "cost": { "amount": 0.42, "currency": "USD" } }),
         );
         self.send(json!({ "jsonrpc": "2.0", "id": id, "result": { "stopReason": "end_turn" } }));
+        // As the adapter does: the next message suggested once the turn ended.
+        if self.suggests && words.first() == Some(&"run") {
+            self.update(
+                &session,
+                json!({ "sessionUpdate": "prompt_suggestions_update", "suggestions": [
+                { "prompt": [{ "type": "text", "text": "Fai girare anche i test di keel" }] } ] }),
+            );
+        }
     }
 
     fn handle(&mut self, message: Value) {
@@ -235,6 +266,8 @@ impl Fake {
         let params = message["params"].clone();
         let result = match method.as_str() {
             "initialize" => {
+                self.suggests =
+                    !params["clientCapabilities"]["session"]["promptSuggestions"].is_null();
                 self.send(json!({ "jsonrpc": "2.0", "method": "auth/status_update", "params": {
                     "state": "authenticated", "accounts": [{ "label": "Claude Pro", "active": true,
                     "email": "fake@example.com", "_meta": { "claudeCode": { "kind": "account" } } }] } }));
@@ -368,6 +401,12 @@ impl Fake {
                 let session = params["sessionId"].as_str().unwrap_or_default().to_owned();
                 let option = params["configId"].as_str().unwrap_or_default().to_owned();
                 let value = params["value"].clone();
+                // As Claude Code answers for a model the plan does not cover.
+                if value == "fable" {
+                    self.send(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32603, "message": "Internal error",
+                        "data": { "details": "API error: 429 Usage credits are required for this model · model not changed" } } }));
+                    return;
+                }
                 if option == "mode" {
                     self.update(
                         &session,
@@ -408,6 +447,7 @@ fn run(input: io::PipeReader, out: io::PipeWriter) {
         sessions: Vec::new(),
         queued: Vec::new(),
         titles: Vec::new(),
+        suggests: false,
     };
     loop {
         let message = if fake.queued.is_empty() {

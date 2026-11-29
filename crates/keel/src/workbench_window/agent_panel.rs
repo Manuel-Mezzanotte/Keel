@@ -47,6 +47,10 @@ const QUEUE_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
 /// Whether the Mac stays awake while Claude works (on by default).
 pub(super) const KEEP_AWAKE_SETTING: &str = "keel.claude.keepAwake";
 
+/// Whether Claude suggests the next message after each answer (on by
+/// default). It costs a request per turn, so off asks for none.
+pub(super) const PROMPT_SUGGESTIONS_SETTING: &str = "keel.claude.promptSuggestions";
+
 /// The Claude app's chats: those of the project in `cwd`, and those of the
 /// other projects of its account, by project, as chats of the list.
 fn read_app_chats(cwd: &Path) -> (Vec<ai::history::AppChat>, Vec<(PathBuf, Vec<Chat>)>) {
@@ -521,7 +525,7 @@ impl Workbench {
             }
         })
         .detach();
-        let initialize = agent.initialize();
+        let initialize = agent.initialize(self.agent_suggestions_on());
         // A chat chosen before the agent ran: its updates are this
         // session's from the first one.
         let resume = self.agent_panel.pending_load.take();
@@ -613,6 +617,12 @@ impl Workbench {
                     let update = &params["update"];
                     self.before_agent_update(update, cx);
                     self.agent_panel.thread.apply(update);
+                    // The next message suggested comes after the answer: no
+                    // scrolling for it.
+                    if update["sessionUpdate"] == "prompt_suggestions_update" {
+                        cx.notify();
+                        return;
+                    }
                     if update["sessionUpdate"] == "config_option_update" {
                         self.apply_agent_options(update);
                     }
@@ -965,6 +975,8 @@ impl Workbench {
             input.set_value("", window, cx);
             input.set_rows(2, cx);
         });
+        // The suggestion was for this message, whatever it says.
+        self.agent_panel.thread.suggestion = None;
         // Claude is at work: the message waits for the turn to end, as in
         // Claude Code, and more of them go together.
         if self.agent_panel.running {
@@ -1115,10 +1127,66 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Whether Claude is to suggest the next message after each answer.
+    pub(super) fn agent_suggestions_on(&self) -> bool {
+        self.settings
+            .get(PROMPT_SUGGESTIONS_SETTING)
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    }
+
+    /// The next message Claude suggests, while it can be taken: Claude
+    /// does not work and the suggestions are on.
+    pub(super) fn agent_suggestion(&self) -> Option<&str> {
+        let panel = &self.agent_panel;
+        panel
+            .thread
+            .suggestion
+            .as_deref()
+            .filter(|_| !panel.running && self.agent_suggestions_on())
+    }
+
+    /// Tab or → in the empty message box writes the message Claude
+    /// suggests in it. Whether there was one to take.
+    pub(super) fn take_agent_suggestion(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.agent_panel.input.read(cx).value().is_empty() {
+            return false;
+        }
+        let Some(text) = self.agent_suggestion().map(str::to_owned) else {
+            return false;
+        };
+        self.fill_agent_input(text, window, cx);
+        true
+    }
+
+    /// Puts `text` in Claude's message box, as tall as the text, with the
+    /// cursor at its end and the keyboard in it.
+    pub(super) fn fill_agent_input(
+        &mut self,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let rows = text.split('\n').count().clamp(2, INPUT_ROWS);
+        let end = text.len();
+        self.agent_panel.input.update(cx, |input, cx| {
+            input.set_value(text, window, cx);
+            input.set_selected_range(end..end, cx);
+            input.set_rows(rows, cx);
+            input.focus(window, cx);
+        });
+        cx.notify();
+    }
+
     /// A new chat that goes on from the answer at `entry`: Claude Code copies
     /// the chat up to it (`session/fork`), and the panel moves there. From a
     /// message of yours, the copy stops before it and the message waits in
-    /// the box, to be sent again or changed.
+    /// the box, to be changed and sent again: the pencil on your message.
+    /// The chat as it was stays in the list.
     pub(super) fn fork_agent_chat(
         &mut self,
         entry: usize,
@@ -1164,9 +1232,7 @@ impl Workbench {
         let Some(forked) = forked else {
             self.new_agent_conversation(window, cx);
             if let Some(text) = rewrite {
-                self.agent_panel
-                    .input
-                    .update(cx, |input, cx| input.set_value(text, window, cx));
+                self.fill_agent_input(text, window, cx);
             }
             return;
         };
@@ -1180,9 +1246,7 @@ impl Workbench {
                         };
                         this.load_agent_conversation(id, window, cx);
                         if let Some(text) = rewrite {
-                            this.agent_panel
-                                .input
-                                .update(cx, |input, cx| input.set_value(text, window, cx));
+                            this.fill_agent_input(text, window, cx);
                         }
                         this.refresh_agent_history(window, cx);
                         this.session_changed(cx);
@@ -2251,5 +2315,113 @@ mod tests {
         view.update_in(cx, |view, window, cx| {
             assert!(!view.composer_key("escape", window, cx));
         });
+    }
+
+    /// A model the agent refuses stays unchosen: the card shows the model
+    /// that holds, and the notice says why.
+    #[gpui::test]
+    fn a_refused_model_goes_back_and_says_why(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(None, test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench
+        });
+        view.update_in(cx, |view, window, cx| view.open_agent(window, cx));
+        wait_until(cx, "the session", |cx| {
+            view.read_with(cx, |view, _| view.agent_option("model").is_some())
+        });
+        view.update(cx, |view, cx| {
+            view.set_agent_option("model".to_owned(), "fable".to_owned(), cx)
+        });
+        wait_until(cx, "the refusal", |cx| {
+            view.read_with(cx, |view, _| view.agent_panel.notice.is_some())
+        });
+        view.read_with(cx, |view, _| {
+            assert_eq!(
+                view.agent_option("model").unwrap().current.as_deref(),
+                Some("opus")
+            );
+            assert_eq!(
+                view.agent_panel.notice.as_deref(),
+                Some(
+                    "API error: 429 Usage credits are required for this model · model not changed"
+                )
+            );
+        });
+    }
+
+    /// After an answer Claude suggests the next message: grey in the empty
+    /// box, Tab writes it there, and sending a message spends it.
+    #[gpui::test]
+    fn claude_suggests_the_next_message_and_tab_takes_it(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(None, test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.layout.agent = true;
+            workbench
+        });
+        view.update_in(cx, |view, window, cx| view.open_agent(window, cx));
+        send(&view, cx, "run");
+        let suggested = "Fai girare anche i test di keel";
+        wait_until(cx, "the suggestion", |cx| {
+            view.read_with(cx, |view, _| view.agent_suggestion() == Some(suggested))
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        view.update_in(cx, |view, window, cx| {
+            let input = view.agent_panel.input.read(cx);
+            assert_eq!(input.presentation().placeholder().as_ref(), suggested);
+            view.agent_panel
+                .input
+                .update(cx, |input, cx| input.focus(window, cx));
+        });
+        assert!(cx.debug_bounds("agent-take-suggestion").is_some());
+        // Not while something is written: → moves the cursor, as always.
+        view.update_in(cx, |view, window, cx| {
+            view.agent_panel
+                .input
+                .update(cx, |input, cx| input.set_value("io", window, cx));
+            assert!(!view.composer_key("right", window, cx));
+            assert!(!view.composer_key("tab", window, cx));
+            view.agent_panel
+                .input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+            assert!(view.composer_key("tab", window, cx));
+            assert_eq!(view.agent_panel.input.read(cx).value().as_ref(), suggested);
+        });
+        // Sent, it is spent, and the box asks again as before.
+        view.update_in(cx, |view, window, cx| view.send_to_agent(window, cx));
+        wait_until(cx, "the answer to the suggestion", |cx| {
+            last_answer(&view, cx).as_deref() == Some(&format!("You said: {suggested}"))
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        view.read_with(cx, |view, cx| {
+            assert_eq!(view.agent_suggestion(), None);
+            assert_eq!(
+                view.agent_panel
+                    .input
+                    .read(cx)
+                    .presentation()
+                    .placeholder()
+                    .as_ref(),
+                view.strings().agent_placeholder
+            );
+        });
+        assert!(cx.debug_bounds("agent-take-suggestion").is_none());
     }
 }

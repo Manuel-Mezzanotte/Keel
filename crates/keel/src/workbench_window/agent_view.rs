@@ -24,6 +24,8 @@ use super::*;
 
 /// How many lines of a file difference a tool shows before "…".
 const DIFF_LINES: usize = 14;
+/// The last lines of a command's output shown under it.
+const TERMINAL_LINES: usize = 6;
 /// How many rows a `/` or `@` menu offers.
 const MENU_ROWS: usize = 40;
 
@@ -281,8 +283,8 @@ impl Workbench {
     }
 
     /// The keys of an open menu, before the message box has them: arrows
-    /// to choose, Return or Tab to use, Esc to close it. Whether the key
-    /// was used.
+    /// to choose, Return or Tab to use, Esc to close it. In the empty box,
+    /// Tab or → takes the message Claude suggests. Whether the key was used.
     pub(super) fn composer_key(
         &mut self,
         key: &str,
@@ -294,7 +296,7 @@ impl Workbench {
             cx.notify();
             return true;
         }
-        if !matches!(key, "up" | "down" | "enter" | "tab" | "escape")
+        if !matches!(key, "up" | "down" | "enter" | "tab" | "escape" | "right")
             || !self.layout.agent
             || !self
                 .agent_panel
@@ -303,6 +305,12 @@ impl Workbench {
                 .focus_handle(cx)
                 .is_focused(window)
         {
+            return false;
+        }
+        if matches!(key, "tab" | "right") && self.take_agent_suggestion(window, cx) {
+            return true;
+        }
+        if key == "right" {
             return false;
         }
         let Some((kind, start, items)) = self.composer_menu(cx) else {
@@ -984,7 +992,8 @@ impl Workbench {
     ) -> AnyElement {
         match entry {
             // Your messages on the right, in a quiet bubble; on hover, the
-            // code brought back to it and a new chat from it.
+            // code brought back to it and the pencil, to change it and send
+            // it again.
             Entry::User(text) => {
                 let strings = self.strings();
                 let group: gpui::SharedString = format!("agent-said-{index}").into();
@@ -1070,11 +1079,11 @@ impl Workbench {
                         })
                         .when(fork, |row| {
                             row.child(
-                                Button::new(("agent-fork-message", index))
+                                Button::new(("agent-edit-message", index))
                                     .ghost()
                                     .xsmall()
-                                    .icon(Icon::new(IconName::GitBranch))
-                                    .tooltip(strings.agent_fork_from_message)
+                                    .icon(Icon::new(IconName::Pencil))
+                                    .tooltip(strings.agent_edit_message)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.fork_agent_chat(index, window, cx)
                                     })),
@@ -1267,7 +1276,13 @@ impl Workbench {
         let more_title = title.contains('\n') || title.chars().count() > 90;
         let command = tool.kind == "execute";
         let expandable = !tool.content.is_empty() || more_title;
-        let open = expandable && (has_diff != toggled);
+        // A command that runs shows what it prints until it ends.
+        let live = matches!(tool.status, ToolStatus::Pending | ToolStatus::InProgress)
+            && tool
+                .content
+                .iter()
+                .any(|content| matches!(content, ToolContent::Terminal { output, .. } if !output.is_empty()));
+        let open = expandable && ((has_diff || live) != toggled);
         let turn = chevron_turn(("agent-tool-turn", index), open, self.look, window, cx);
         let state: AnyElement = match tool.status {
             ToolStatus::Pending | ToolStatus::InProgress => {
@@ -1865,6 +1880,44 @@ impl Workbench {
                 .into_any_element()
         };
         let typing = panel.input.read(cx).focus_handle(cx).is_focused(window);
+        // The message Claude suggests, in grey in the empty box, with its
+        // key beside the buttons: Tab, or a click on it, writes it there.
+        let suggestion = self.agent_suggestion();
+        let placeholder: gpui::SharedString = match suggestion {
+            Some(text) => text.replace('\n', " ").into(),
+            None => strings.agent_placeholder.into(),
+        };
+        if panel.input.read(cx).presentation().placeholder() != &placeholder {
+            panel.input.update(cx, |input, cx| {
+                input.set_placeholder(placeholder, window, cx)
+            });
+        }
+        let take_key =
+            (suggestion.is_some() && panel.input.read(cx).value().is_empty()).then(|| {
+                div()
+                    .id("agent-take-suggestion")
+                    .debug_selector(|| "agent-take-suggestion".to_owned())
+                    .h(px(18.))
+                    .px(px(5.))
+                    .mr(px(4.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(colors.border)
+                    .text_size(px(10.5))
+                    .text_color(colors.faint)
+                    .cursor_pointer()
+                    .hover(|key| key.bg(colors.hover))
+                    .child("Tab")
+                    .tooltip(move |window, cx| {
+                        gpui_component::tooltip::Tooltip::new(strings.agent_take_suggestion)
+                            .build(window, cx)
+                    })
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.take_agent_suggestion(window, cx);
+                    }))
+            });
         // What was written while Claude works, waiting for the turn to end.
         let queued = panel.queued.as_ref().map(|(_, said)| {
             div()
@@ -2033,6 +2086,7 @@ impl Workbench {
                                 .child(dictate)
                                 .children(mode_button)
                                 .child(div().flex_1())
+                                .children(take_key)
                                 .children(context_button)
                                 .children(model_button)
                                 .child(div().w(px(4.)))
@@ -2148,6 +2202,29 @@ fn render_tool_content(
                 .font_family("Menlo")
                 .text_color(colors.muted)
                 .child(shown)
+                .into_any_element()
+        }
+        // A command's terminal: its last lines, which move while it runs,
+        // and its exit code when it failed.
+        ToolContent::Terminal { output, exit_code } => {
+            let lines: Vec<&str> = output
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .collect();
+            let shown = lines[lines.len().saturating_sub(TERMINAL_LINES)..].join("\n");
+            div()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .text_size(px(11.5))
+                .font_family("Menlo")
+                .text_color(colors.muted)
+                .when(!shown.is_empty(), |block| block.child(shown))
+                .children(
+                    exit_code
+                        .filter(|code| *code != 0)
+                        .map(|code| div().text_color(removed).child(format!("exit {code}"))),
+                )
                 .into_any_element()
         }
         ToolContent::Diff { path, old, new } => {

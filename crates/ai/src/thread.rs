@@ -17,7 +17,16 @@ pub enum ToolContent {
         old: Option<String>,
         new: String,
     },
+    /// A command's terminal: what it printed so far, and how it ended.
+    Terminal {
+        output: String,
+        exit_code: Option<i64>,
+    },
 }
+
+/// The most of a command's output kept in a chat: its end, where the
+/// outcome is.
+const TERMINAL_KEPT: usize = 64 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToolStatus {
@@ -80,6 +89,9 @@ pub struct Thread {
     /// The agent's id of the last message in each answer, by entry: a
     /// chat forks from there (`session/fork`).
     pub message_ids: std::collections::HashMap<usize, String>,
+    /// The next message Claude suggests writing, in grey in the empty
+    /// message box until a message goes (`prompt_suggestions_update`).
+    pub suggestion: Option<String>,
 }
 
 /// The text of a content block; links and resources by their name.
@@ -111,9 +123,61 @@ fn parse_content(items: &Value) -> Vec<ToolContent> {
                 let text = block_text(&item["content"]);
                 (!text.is_empty()).then_some(ToolContent::Text(text))
             }
+            // Its output comes in the `_meta` of the updates.
+            "terminal" => Some(ToolContent::Terminal {
+                output: String::new(),
+                exit_code: None,
+            }),
             _ => None,
         })
         .collect()
+}
+
+/// A command's terminal as the adapter fills it, when Keel asked for
+/// `terminal_output`: `terminal_info` opens it, `terminal_output_delta`
+/// adds to what it printed, `terminal_output` replaces it, and
+/// `terminal_exit` ends it.
+fn apply_terminal_meta(tool: &mut ToolCall, meta: &Value) {
+    let opens = meta["terminal_info"].is_object();
+    let delta = meta["terminal_output_delta"]["data"].as_str();
+    let whole = meta["terminal_output"]["data"].as_str();
+    let exit = &meta["terminal_exit"];
+    if !opens && delta.is_none() && whole.is_none() && !exit.is_object() {
+        return;
+    }
+    let has_terminal = tool
+        .content
+        .iter()
+        .any(|content| matches!(content, ToolContent::Terminal { .. }));
+    if !has_terminal {
+        tool.content.push(ToolContent::Terminal {
+            output: String::new(),
+            exit_code: None,
+        });
+    }
+    let Some(ToolContent::Terminal { output, exit_code }) = tool
+        .content
+        .iter_mut()
+        .find(|content| matches!(content, ToolContent::Terminal { .. }))
+    else {
+        return;
+    };
+    if let Some(whole) = whole {
+        *output = whole.to_owned();
+    }
+    if let Some(delta) = delta {
+        output.push_str(delta);
+    }
+    if output.len() > TERMINAL_KEPT {
+        let mut cut = output.len() - TERMINAL_KEPT / 2;
+        while !output.is_char_boundary(cut) {
+            cut += 1;
+        }
+        output.drain(..cut);
+    }
+    if exit.is_object() {
+        *exit_code = exit["exit_code"].as_i64();
+    }
 }
 
 fn parse_locations(items: &Value) -> Vec<(PathBuf, Option<u32>)> {
@@ -134,6 +198,8 @@ impl Thread {
     /// Adds what the user sent.
     pub fn push_user(&mut self, text: impl Into<String>) {
         self.entries.push(Entry::User(text.into()));
+        // A message sent spends the suggestion.
+        self.suggestion = None;
     }
 
     /// Appends a streamed piece to the last block of the same kind, or
@@ -185,7 +251,7 @@ impl Thread {
             "user_message_chunk" => self.append(Entry::User, block_text(&update["content"])),
             "tool_call" => {
                 let id = update["toolCallId"].as_str().unwrap_or_default().to_owned();
-                let call = ToolCall {
+                let mut call = ToolCall {
                     title: update["title"].as_str().unwrap_or_default().to_owned(),
                     kind: update["kind"].as_str().unwrap_or("other").to_owned(),
                     status: ToolStatus::parse(&update["status"]).unwrap_or(ToolStatus::Pending),
@@ -193,6 +259,7 @@ impl Thread {
                     locations: parse_locations(&update["locations"]),
                     id: id.clone(),
                 };
+                apply_terminal_meta(&mut call, &update["_meta"]);
                 // Sent again for a call already shown: it replaces it.
                 match self.tool_mut(&id) {
                     Some(existing) => *existing = call,
@@ -224,8 +291,24 @@ impl Thread {
                     tool.status = status;
                 }
                 if update["content"].is_array() {
+                    // New content keeps what the command printed so far.
+                    let printed = tool.content.iter().find_map(|content| match content {
+                        ToolContent::Terminal { output, exit_code } => {
+                            Some((output.clone(), *exit_code))
+                        }
+                        _ => None,
+                    });
                     tool.content = parse_content(&update["content"]);
+                    if let Some((printed, code)) = printed {
+                        for content in &mut tool.content {
+                            if let ToolContent::Terminal { output, exit_code } = content {
+                                *output = printed.clone();
+                                *exit_code = code;
+                            }
+                        }
+                    }
                 }
+                apply_terminal_meta(tool, &update["_meta"]);
                 if update["locations"].is_array() {
                     tool.locations = parse_locations(&update["locations"]);
                 }
@@ -264,6 +347,22 @@ impl Thread {
                 if let Some(title) = update["title"].as_str() {
                     self.title = Some(title.to_owned());
                 }
+            }
+            // The first suggestion counts; an empty list takes it back.
+            "prompt_suggestions_update" => {
+                self.suggestion = update["suggestions"]
+                    .as_array()
+                    .and_then(|suggestions| suggestions.first())
+                    .map(|first| {
+                        first["prompt"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(block_text)
+                            .collect::<String>()
+                    })
+                    .map(|text| text.trim().to_owned())
+                    .filter(|text| !text.is_empty());
             }
             _ => {}
         }
@@ -307,6 +406,66 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_command_prints_while_it_runs() {
+        let mut thread = Thread::default();
+        thread.apply(
+            &json!({ "sessionUpdate": "tool_call", "toolCallId": "t1", "kind": "execute",
+            "title": "cargo test", "status": "in_progress",
+            "_meta": { "terminal_info": { "terminal_id": "t1" } } }),
+        );
+        let printed = |thread: &Thread| match &thread.tool("t1").unwrap().content[..] {
+            [ToolContent::Terminal { output, exit_code }] => (output.clone(), *exit_code),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(printed(&thread), (String::new(), None));
+        thread.apply(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t1",
+            "_meta": { "terminal_output_delta": { "terminal_id": "t1", "data": "running 2 tests\n" } } }));
+        thread.apply(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t1",
+            "_meta": { "terminal_output_delta": { "terminal_id": "t1", "data": "test a ... ok\n" } } }));
+        assert_eq!(printed(&thread).0, "running 2 tests\ntest a ... ok\n");
+        // The content sent again keeps what it printed; the end gives the code.
+        thread.apply(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t1",
+            "status": "failed", "content": [{ "type": "terminal", "terminalId": "t1" }],
+            "_meta": { "terminal_exit": { "terminal_id": "t1", "exit_code": 101, "signal": null } } }));
+        assert_eq!(
+            printed(&thread),
+            ("running 2 tests\ntest a ... ok\n".to_owned(), Some(101))
+        );
+        // A whole output replaces it.
+        thread.apply(
+            &json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t1",
+            "_meta": { "terminal_output": { "terminal_id": "t1", "data": "done\n" } } }),
+        );
+        assert_eq!(printed(&thread).0, "done\n");
+    }
+
+    #[test]
+    fn claude_suggests_the_next_message() {
+        let mut thread = Thread::default();
+        thread.apply(
+            &json!({ "sessionUpdate": "prompt_suggestions_update", "suggestions": [
+            { "prompt": [{ "type": "text", "text": " Run the tests " }] },
+            { "prompt": [{ "type": "text", "text": "Commit" }] } ] }),
+        );
+        assert_eq!(thread.suggestion.as_deref(), Some("Run the tests"));
+        // An empty list takes it back, and a suggestion of spaces says nothing.
+        thread.apply(&json!({ "sessionUpdate": "prompt_suggestions_update", "suggestions": [] }));
+        assert_eq!(thread.suggestion, None);
+        thread.apply(
+            &json!({ "sessionUpdate": "prompt_suggestions_update", "suggestions": [
+            { "prompt": [{ "type": "text", "text": "  " }] } ] }),
+        );
+        assert_eq!(thread.suggestion, None);
+        // A message sent spends it.
+        thread.apply(
+            &json!({ "sessionUpdate": "prompt_suggestions_update", "suggestions": [
+            { "prompt": [{ "type": "text", "text": "Commit" }] } ] }),
+        );
+        thread.push_user("Commit");
+        assert_eq!(thread.suggestion, None);
+    }
 
     #[test]
     fn updates_build_the_conversation() {

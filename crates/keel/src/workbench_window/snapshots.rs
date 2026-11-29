@@ -543,6 +543,13 @@ fn shots() -> Vec<Shot> {
             workbench.agent_panel.queued = Some((vec![ai::acp::text_block(said)], said.to_owned()));
             cx.notify();
         }));
+        // The next message Claude suggests, grey in the empty box, with its
+        // Tab key.
+        shots.push(shot(name("claude-suggestion"), |workbench, window, cx| {
+            window.clear_notifications(cx);
+            workbench.agent_panel.queued = None;
+            cx.notify();
+        }));
         // A real chat, replayed from the updates the adapter sent for it
         // (`KEEL_SNAPSHOTS_REPLAY`, a JSON list of its messages), then
         // with its first rows opened.
