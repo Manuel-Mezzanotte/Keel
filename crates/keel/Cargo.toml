@@ -44,6 +44,7 @@ lsp-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 settings.workspace = true
+style.workspace = true
 sys-locale.workspace = true
 terminal.workspace = true
 workbench.workspace = true
