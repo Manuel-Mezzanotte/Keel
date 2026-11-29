@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui-base"
-version = "0.9.1"
+version = "0.10.0"
 build = false
 exclude = ["examples/"]
 publish = true
@@ -66,6 +66,10 @@ name = "html_paragraph_ids"
 path = "tests/html_paragraph_ids.rs"
 
 [[test]]
+name = "selection_focus"
+path = "tests/selection_focus.rs"
+
+[[test]]
 name = "text_host"
 path = "tests/text_host.rs"
 
@@ -99,7 +103,7 @@ version = "=0.3.12"
 package = "gpui-pre"
 
 [dependencies.gpui-fast]
-version = "0.1.14"
+version = "0.1.16"
 features = ["windows-manifest-provided-by-host"]
 optional = true
 package = "gpui-fast"
@@ -164,6 +168,9 @@ version = "1"
 version = "=0.3.12"
 package = "gpui-pre-sum-tree"
 
+[dependencies.sys-locale]
+version = "0.3"
+
 [dependencies.tracing]
 version = "0.1.41"
 
@@ -188,7 +195,7 @@ features = [
 package = "gpui-pre"
 
 [dev-dependencies.gpui-fast]
-version = "0.1.14"
+version = "0.1.16"
 features = [
     "windows-manifest-provided-by-host",
     "test-support",
@@ -197,7 +204,7 @@ features = [
 package = "gpui-fast"
 
 [dev-dependencies.gpui-fast-platform]
-version = "0.1.14"
+version = "0.1.16"
 features = [
     "font-kit",
     "x11",
@@ -281,6 +288,7 @@ manual_is_multiple_of = "allow"
 map_entry = "allow"
 module_inception = "allow"
 non_canonical_partial_ord_impl = "allow"
+redundant_clone = "deny"
 reversed_empty_ranges = "allow"
 single_range_in_vec_init = "allow"
 todo = "deny"
