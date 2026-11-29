@@ -584,8 +584,11 @@ const TEMPLATE_IT: &str = "/* Il tuo stile di Keel.
  * - Si applica appena lo salvi.
  * - Un errore indica la sua riga nell'Output (pannello in basso, «Keel»),
  *   e il resto del file vale lo stesso.
- * - «Usa il mio stile», in Impostazioni › Aspetto, lo spegne.
+ * - «Usa il mio stile», in Impostazioni › Interfaccia, lo spegne.
  * - Avviando Keel con ⌥ premuto, Keel parte senza.
+ *
+ * Tutti i nomi, con quello che fanno:
+ * https://github.com/Manuel-Mezzanotte/Keel/blob/develop/docs/STILE.md
  *
  * Togli i commenti alle parti che vuoi usare. */
 
@@ -626,8 +629,11 @@ const TEMPLATE_EN: &str = "/* Your Keel style.
  * - It applies as soon as you save it.
  * - A mistake names its line in the Output (bottom panel, \"Keel\"), and
  *   the rest of the file still counts.
- * - \"Use My Style\", in Settings › Appearance, turns it off.
+ * - \"Use My Style\", in Settings › Interface, turns it off.
  * - Starting Keel with ⌥ held, Keel starts without it.
+ *
+ * Every name and what it does (in Italian):
+ * https://github.com/Manuel-Mezzanotte/Keel/blob/develop/docs/STILE.md
  *
  * Take the comments away from the parts you want. */
 

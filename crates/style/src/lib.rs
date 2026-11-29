@@ -970,6 +970,38 @@ mod tests {
         );
     }
 
+    /// docs/STILE.md names every piece, state, property and colour.
+    #[test]
+    fn the_page_of_the_names_has_them_all() {
+        let page = include_str!("../../../docs/STILE.md");
+        let mut missing = Vec::new();
+        for piece in Piece::ALL {
+            let name = match piece {
+                Piece::Root => ":root".to_owned(),
+                _ => format!(".{}", piece.name()),
+            };
+            if !page.contains(&format!("`{name}`")) {
+                missing.push(name);
+            }
+        }
+        for (state, _) in States::NAMES {
+            if !page.contains(&format!("`.{state}`")) && !page.contains(&format!("`:{state}`")) {
+                missing.push(state.to_owned());
+            }
+        }
+        for property in Property::ALL {
+            if !page.contains(&format!("`{}", property.name())) {
+                missing.push(property.name().to_owned());
+            }
+        }
+        for color in PaletteColor::ALL {
+            if !page.contains(&format!("`{}`", color.name())) {
+                missing.push(color.name().to_owned());
+            }
+        }
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+
     /// The style the snapshots draw with: every piece of the second phase
     /// takes what it says, so nothing in it is a problem.
     #[test]
