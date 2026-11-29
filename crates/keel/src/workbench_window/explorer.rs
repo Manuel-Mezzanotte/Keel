@@ -17,8 +17,25 @@ use gpui_kit_assets::IconName;
 
 use super::shell::{Colors, note, view_header};
 use super::*;
+use crate::user_style::Restyle as _;
 
 pub(super) const ROW_HEIGHT: f32 = 24.;
+
+/// The height of the tree's rows: the user's style's, else Keel's. The
+/// scrolling to a file counts with it too.
+pub(super) fn row_height(cx: &App) -> f32 {
+    crate::user_style::of(
+        &[
+            style::Piece::Sidebar,
+            style::Piece::Explorer,
+            style::Piece::Row,
+        ],
+        style::States::NONE,
+        cx,
+    )
+    .length(style::Field::Height)
+    .unwrap_or(ROW_HEIGHT)
+}
 pub(super) const INDENT: f32 = 14.;
 
 actions!(
@@ -255,7 +272,7 @@ impl Workbench {
     /// Opens the folders down to the active file and selects it, as VS
     /// Code's `explorer.autoReveal` does, and scrolls the tree to it when it
     /// is out of sight. A differences tab counts as its file.
-    pub(super) fn reveal_active_in_tree(&mut self) {
+    pub(super) fn reveal_active_in_tree(&mut self, cx: &App) {
         let auto_reveal = self
             .settings
             .get("explorer.autoReveal")
@@ -274,14 +291,14 @@ impl Workbench {
             self.tree_changed();
             // Coming back to the same file leaves the tree where you put it.
             if changed && !self.restoring {
-                self.scroll_tree_to_selection();
+                self.scroll_tree_to_selection(cx);
             }
         }
     }
 
     /// Scrolls the tree so the selected row shows, in the middle, unless
     /// it shows already.
-    pub(super) fn scroll_tree_to_selection(&self) {
+    pub(super) fn scroll_tree_to_selection(&self, cx: &App) {
         let Some(index) = self.selected_index() else {
             return;
         };
@@ -290,8 +307,9 @@ impl Workbench {
             let handle = &state.base_handle;
             (-handle.offset().y, handle.bounds().size.height)
         };
-        let row_top = px(ROW_HEIGHT) * index as f32;
-        let visible = height > px(0.) && row_top >= top && row_top + px(ROW_HEIGHT) <= top + height;
+        let row = px(row_height(cx));
+        let row_top = row * index as f32;
+        let visible = height > px(0.) && row_top >= top && row_top + row <= top + height;
         if !visible {
             self.tree_scroll
                 .scroll_to_item(index, ScrollStrategy::Center);
@@ -878,7 +896,7 @@ impl Workbench {
                 .icon(Icon::new(icon))
                 .tooltip(tooltip)
         };
-        let header = view_header(&self.project.name, colors)
+        let header = view_header(&self.project.name, colors, cx)
             .child(
                 toolbar_button(
                     "explorer-new-file",
@@ -1069,7 +1087,9 @@ impl Workbench {
         let slot = self.new_entry_slot();
         range
             .map(|index| match slot {
-                Some((at, depth)) if index == at => self.render_new_entry(depth, colors),
+                Some((at, depth)) if index == at => {
+                    self.render_new_entry(depth, colors, row_height(cx))
+                }
                 Some((at, _)) if index > at => {
                     self.render_tree_row(index - 1, colors, tree_focused, cx)
                 }
@@ -1078,7 +1098,7 @@ impl Workbench {
             .collect()
     }
 
-    fn render_new_entry(&self, depth: usize, colors: Colors) -> AnyElement {
+    fn render_new_entry(&self, depth: usize, colors: Colors, row: f32) -> AnyElement {
         let Some(edit) = &self.tree_edit else {
             return div().into_any_element();
         };
@@ -1087,7 +1107,7 @@ impl Workbench {
             _ => IconName::File,
         };
         div()
-            .h(px(ROW_HEIGHT))
+            .h(px(row))
             .pl(px(8. + depth as f32 * INDENT + 16.))
             .pr_2()
             .flex()
@@ -1275,6 +1295,17 @@ impl Workbench {
             .compare_with
             .clone()
             .filter(|other| *other != path);
+        // The user's style.css, over Keel's look of the row.
+        let piece = [
+            style::Piece::Sidebar,
+            style::Piece::Explorer,
+            style::Piece::Row,
+        ];
+        let states = style::States::NONE
+            .with(style::States::SELECTED, selected)
+            .with(style::States::FOCUSED, selected && tree_focused);
+        let mine = crate::user_style::refinement(&piece, states, cx);
+        let mine_hover = crate::user_style::hover_refinement(&piece, states, cx);
         div()
             .id(("tree-row", index))
             .relative()
@@ -1295,7 +1326,14 @@ impl Workbench {
                     colors.hover
                 })
             })
-            .when(!selected, |row| row.hover(|row| row.bg(colors.hover)))
+            .when(!selected, |row| {
+                row.hover(|row| row.bg(colors.hover).restyle(mine_hover.as_ref()))
+            })
+            .restyle(mine.as_ref())
+            .when(selected, |row| match &mine_hover {
+                Some(hovered) => row.hover(|row| row.restyle(Some(hovered))),
+                None => row,
+            })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 this.click_tree_row(index, event, window, cx)
             }))

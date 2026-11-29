@@ -972,6 +972,15 @@ mod tests {
         );
     }
 
+    /// The style the snapshots draw with: every piece of the second phase
+    /// takes what it says, so nothing in it is a problem.
+    #[test]
+    fn the_test_style_has_no_problems() {
+        let sheet = Sheet::parse(include_str!("../../../fixtures/style/far-from-keel.css"));
+        assert_eq!(kinds(&sheet), []);
+        assert!(sheet.touches(Piece::Tab) && sheet.touches(Piece::Row));
+    }
+
     #[test]
     fn odd_files_never_stop_the_reading() {
         for text in [

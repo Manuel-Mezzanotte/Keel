@@ -1,0 +1,44 @@
+/* A style far from Keel's own, for scripts/snapshots.sh
+   (KEEL_SNAPSHOTS_STYLE=fixtures/style/far-from-keel.css) and the tests:
+   every piece of the second phase, with states, variables and the palette. */
+
+:root {
+  --accent: #ff6b35;
+  --window-background: #1a1410;
+  --panel-background: #241c16;
+  --editor-background: #15110d;
+  --text: #f4e9dc;
+  --muted-text: #b8a898;
+  --border: #4a3a2c;
+  --selected: #3a2a1e;
+  --hover: #2e231a;
+  --warm: #ffb38a;
+  font-family: system-ui;
+}
+
+.window { background: #0f0b08; }
+.titlebar { background: #241c16; border-bottom: 1px solid var(--accent); }
+
+.sidebar { border-radius: 0; box-shadow: none; background: #1e1712; }
+.activity-bar { border-radius: 0; background: #2e231a; }
+.view-header { color: var(--accent); text-transform: none; font-size: 13px; }
+.heading { color: var(--warm); text-transform: none; }
+.sidebar .explorer .row { height: 28px; border-radius: 0; }
+.sidebar .explorer .row.selected { background: var(--accent); color: #15110d; }
+
+.tabs { background: #241c16; height: 40px; }
+.tab { height: 32px; border-radius: 0; font-size: 13px; }
+.tab.active { background: #15110d; border-bottom: 2px solid var(--accent); color: #ffffff; }
+.tab:hover { background: #3a2a1e; }
+.breadcrumbs { background: #1a1410; color: var(--warm); }
+
+.statusbar { background: var(--accent); color: #15110d; height: 26px; font-size: 12px; }
+.bottom-panel { background: #1a1410; }
+
+.claude { border-radius: 0; background: #1e1712; }
+.claude .message { background: var(--accent); color: #15110d; border-radius: 4px; }
+.claude .answer { font-size: 14px; }
+.claude .composer { border-radius: 4px; border-color: var(--accent); }
+.claude .tool { background: #241c16; border-radius: 4px; }
+
+.editor { font-size: 15px; }

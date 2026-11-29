@@ -16,6 +16,7 @@ use gpui_kit_assets::IconName;
 
 use super::look::{self, Look};
 use super::*;
+use crate::user_style::Restyle as _;
 
 /// The sidebar's width at first, and the range it can be dragged to.
 pub(super) const SIDEBAR_WIDTH: f32 = 240.;
@@ -116,7 +117,8 @@ fn panel(look: Look, background: Hsla, colors: Colors, dark: bool) -> Div {
         })
 }
 
-pub(super) fn heading(text: &str, colors: Colors) -> Div {
+pub(super) fn heading(text: &str, colors: Colors, cx: &App) -> Div {
+    let piece = [style::Piece::Heading];
     // One line always: a narrow sidebar cuts the title, it never wraps it.
     div()
         .px_2()
@@ -127,12 +129,25 @@ pub(super) fn heading(text: &str, colors: Colors) -> Div {
         .text_xs()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(colors.faint)
-        .child(text.to_uppercase())
+        .restyle(crate::user_style::refinement(&piece, style::States::NONE, cx).as_ref())
+        .child(transformed(text, &piece, cx))
+}
+
+/// A title as the file writes it (`text-transform`), in capitals unless
+/// it says otherwise.
+fn transformed(text: &str, piece: &[style::Piece], cx: &App) -> String {
+    match crate::user_style::transform(piece, cx) {
+        Some(style::Transform::None) => text.to_owned(),
+        Some(style::Transform::Lowercase) => text.to_lowercase(),
+        Some(style::Transform::Uppercase) | None => text.to_uppercase(),
+    }
 }
 
 /// The title row on top of a view of the sidebar: its name on the left,
 /// its buttons on the right, as tall in every view.
-pub(super) fn view_header(title: &str, colors: Colors) -> Div {
+pub(super) fn view_header(title: &str, colors: Colors, cx: &App) -> Div {
+    let piece = [style::Piece::Sidebar, style::Piece::ViewHeader];
+    let mine = crate::user_style::refinement(&piece, style::States::NONE, cx);
     div()
         .flex_none()
         .h(px(30.))
@@ -140,6 +155,7 @@ pub(super) fn view_header(title: &str, colors: Colors) -> Div {
         .flex()
         .items_center()
         .gap_0p5()
+        .restyle(mine.as_ref())
         .child(
             div()
                 .flex_1()
@@ -148,7 +164,8 @@ pub(super) fn view_header(title: &str, colors: Colors) -> Div {
                 .text_xs()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(colors.faint)
-                .child(title.to_uppercase()),
+                .restyle(crate::user_style::text_part(mine.as_ref()).as_ref())
+                .child(transformed(title, &piece, cx)),
         )
 }
 
@@ -626,6 +643,8 @@ impl Workbench {
             px(TRAFFIC_LIGHTS_WIDTH)
         };
         let custom = self.custom_colors(cx);
+        let titlebar =
+            crate::user_style::refinement(&[style::Piece::Titlebar], style::States::NONE, cx);
         TitleBar::new()
             .h(px(look.toolbar_height()))
             .pl(left)
@@ -637,6 +656,7 @@ impl Workbench {
             } else {
                 gpui::transparent_black()
             })
+            .restyle(titlebar.as_ref())
             .child(project)
             .child(
                 div()
@@ -668,6 +688,11 @@ impl Workbench {
             .unwrap_or(0) as f32;
         // Where the thumb is now, gliding to the chosen view.
         let at = look::glide("side-switch", chosen, look.duration(240), window, cx);
+        let bar = crate::user_style::refinement(
+            &[style::Piece::Sidebar, style::Piece::ActivityBar],
+            style::States::NONE,
+            cx,
+        );
         let segments = SideView::ALL.into_iter().enumerate().map(|(index, view)| {
             let count = match view {
                 SideView::SourceControl => self.git_change_count(),
@@ -731,6 +756,7 @@ impl Workbench {
                 .px_1()
                 .border_b_1()
                 .border_color(colors.border)
+                .restyle(bar.as_ref())
                 .child(
                     div()
                         .relative()
@@ -758,6 +784,7 @@ impl Workbench {
             .bg(colors.desk)
             .border_1()
             .border_color(colors.border.opacity(0.6))
+            .restyle(bar.as_ref())
             .child(
                 div()
                     .relative()
@@ -806,11 +833,24 @@ impl Workbench {
             .unwrap_or(0);
         // A new view fades in, rising a little.
         let duration = look.duration(180);
+        let view_piece = match self.layout.side_view {
+            SideView::Explorer => style::Piece::Explorer,
+            SideView::Search => style::Piece::Search,
+            SideView::SourceControl => style::Piece::Git,
+            SideView::Debug => style::Piece::Debug,
+            SideView::Extensions => style::Piece::Extensions,
+        };
+        let view_look = crate::user_style::refinement(
+            &[style::Piece::Sidebar, view_piece],
+            style::States::NONE,
+            cx,
+        );
         let content = div()
             .id("sidebar-content")
             .flex_1()
             .min_h_0()
             .when(look.flat(), |content| content.px_2().pt_1())
+            .restyle(view_look.as_ref())
             // The Explorer scrolls its own list, the other views as a whole.
             .when(
                 !matches!(
@@ -844,6 +884,10 @@ impl Workbench {
             .when(look.flat(), |sidebar| {
                 sidebar.border_r_1().border_color(colors.border)
             })
+            .restyle(
+                crate::user_style::refinement(&[style::Piece::Sidebar], style::States::NONE, cx)
+                    .as_ref(),
+            )
             .child(switch)
             .child(content);
         // Drag the edge to resize, double-click it to go back to the first
@@ -961,7 +1005,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .when(has_documents, |view| {
-                view.child(view_header(strings.open_editors, colors))
+                view.child(view_header(strings.open_editors, colors, cx))
                     .children(rows)
             })
             .child(empty_state(
@@ -1132,7 +1176,7 @@ impl Workbench {
                 .flex()
                 .flex_col()
                 .gap(px(1.))
-                .child(div().pb(px(6.)).child(heading(title, colors)))
+                .child(div().pb(px(6.)).child(heading(title, colors, cx)))
                 .children(rows)
         };
         let page = div()
@@ -1335,6 +1379,16 @@ impl Workbench {
         let in_view = self.groups[group].active == index;
         let focused_group = group == self.active;
         let flat = self.look.flat();
+        // The user's style.css, over Keel's look of the tab.
+        let states = style::States::NONE
+            .with(style::States::ACTIVE, in_view)
+            .with(style::States::FOCUSED, in_view && focused_group)
+            .with(style::States::MODIFIED, modified)
+            .with(style::States::PREVIEW, tab.preview)
+            .with(style::States::PINNED, tab.pinned);
+        let piece = [style::Piece::Tabs, style::Piece::Tab];
+        let mine = crate::user_style::refinement(&piece, states, cx);
+        let mine_hover = crate::user_style::hover_refinement(&piece, states, cx);
         let hover_group: gpui::SharedString = format!("tab-{group}-{index}").into();
         let close = Button::new(("close-tab", group * 1000 + index))
             .ghost()
@@ -1467,7 +1521,9 @@ impl Workbench {
                     .rounded(px(8.))
                     .when(in_view && focused_group, |tab| tab.bg(colors.selected))
                     .when(in_view && !focused_group, |tab| tab.bg(colors.hover))
-                    .when(!in_view, |tab| tab.hover(|tab| tab.bg(colors.hover)))
+                    .when(!in_view, |tab| {
+                        tab.hover(|tab| tab.bg(colors.hover).restyle(mine_hover.as_ref()))
+                    })
             })
             .when(flat, |tab| {
                 // A cell of the strip, as VS Code's: the one in view has the
@@ -1480,8 +1536,10 @@ impl Workbench {
                     .border_color(colors.border)
                     .when(in_view, |tab| tab.bg(colors.editor))
                     .when(!in_view, |tab| {
-                        tab.border_b_1()
-                            .hover(|tab| tab.bg(colors.hover.opacity(0.5)))
+                        tab.border_b_1().hover(|tab| {
+                            tab.bg(colors.hover.opacity(0.5))
+                                .restyle(mine_hover.as_ref())
+                        })
                     })
                     .when(in_view && focused_group, |tab| {
                         tab.child(
@@ -1494,6 +1552,12 @@ impl Workbench {
                                 .bg(colors.accent),
                         )
                     })
+            })
+            .restyle(mine.as_ref())
+            // Keel has no look under the pointer for the tab in view.
+            .when(in_view, |tab| match &mine_hover {
+                Some(hovered) => tab.hover(|tab| tab.restyle(Some(hovered))),
+                None => tab,
             })
             .cursor_pointer()
             .on_click(
@@ -1582,9 +1646,11 @@ impl Workbench {
         let pane = self.panes.get(group)?;
         let path = self.documents.get(&pane.uri)?.disk_path()?.to_path_buf();
         let relative = path.strip_prefix(root).ok()?;
-        if !enabled {
+        let piece = [style::Piece::Breadcrumbs];
+        if !enabled || crate::user_style::hidden(&piece, cx) {
             return None;
         }
+        let mine = crate::user_style::refinement(&piece, style::States::NONE, cx);
         let parts: Vec<String> = relative
             .components()
             .map(|part| part.as_os_str().to_string_lossy().into_owned())
@@ -1630,6 +1696,7 @@ impl Workbench {
                 .text_xs()
                 .text_color(colors.muted)
                 .overflow_hidden()
+                .restyle(mine.as_ref())
                 .children(crumbs)
                 .into_any_element(),
         )
@@ -1664,6 +1731,8 @@ impl Workbench {
                 .collect();
             // Below another group of its column: a line between them.
             let stacked = index > 0 && self.groups[index - 1].column == group.column;
+            let bar_states = style::States::NONE.with(style::States::FOCUSED, index == self.active);
+            let bar = crate::user_style::refinement(&[style::Piece::Tabs], bar_states, cx);
             div()
                 .flex_1()
                 .min_w_0()
@@ -1684,6 +1753,7 @@ impl Workbench {
                         .items_center()
                         .when(!flat, |strip| strip.pr_2())
                         .when(flat, |strip| strip.bg(colors.panel))
+                        .restyle(bar.as_ref())
                         .child(
                             div()
                                 .id(("tab-strip", index))
@@ -2093,6 +2163,8 @@ impl Workbench {
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(cx))),
                     ),
             );
+        let bottom =
+            crate::user_style::refinement(&[style::Piece::BottomPanel], style::States::NONE, cx);
         let body = div()
             .flex()
             .flex_col()
@@ -2128,6 +2200,7 @@ impl Workbench {
             })
             .border_t_1()
             .border_color(colors.border)
+            .restyle(bottom.as_ref())
             .child(body)
             .when(!maximized, |panel| {
                 panel.child(self.render_panel_resize(colors))
@@ -2300,6 +2373,10 @@ impl Workbench {
             .when(look.flat(), |card| {
                 card.border_l_1().border_color(colors.border)
             })
+            .restyle(
+                crate::user_style::refinement(&[style::Piece::Claude], style::States::NONE, cx)
+                    .as_ref(),
+            )
             .child(header)
             .child(body);
         let full = self.agent_width + look.gap();
@@ -2449,6 +2526,10 @@ impl Workbench {
                     .border_color(colors.border)
             })
             .when_some(custom.status_background, |bar, color| bar.bg(color))
+            .restyle(
+                crate::user_style::refinement(&[style::Piece::Statusbar], style::States::NONE, cx)
+                    .as_ref(),
+            )
             .child(div().flex().items_center().gap_1().min_w_0().children({
                 let mut items: Vec<AnyElement> = left
                     .into_iter()
@@ -2681,6 +2762,8 @@ impl Render for Workbench {
         let root = self.tree_extra_actions(root, cx);
         let root = self.writing_actions(root, cx);
         let notice_center = self.render_notice_center(colors, window, cx);
+        let window_look =
+            crate::user_style::refinement(&[style::Piece::Window], style::States::NONE, cx);
         self.explorer_actions(root, cx)
             .relative()
             .size_full()
@@ -2688,6 +2771,7 @@ impl Render for Workbench {
             .flex_col()
             .bg(colors.desk)
             .text_color(colors.text)
+            .restyle(window_look.as_ref())
             .on_action(cx.listener(Self::save))
             .on_action(cx.listener(Self::close_window))
             .on_action(cx.listener(Self::quit))

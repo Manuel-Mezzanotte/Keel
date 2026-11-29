@@ -169,7 +169,50 @@ impl Piece {
         use Property::*;
         match self {
             Piece::Root => &[FontFamily],
-            Piece::Editor => &[FontFamily, FontSize],
+            Piece::Window => &[Background, Color],
+            // Its height and its left space are the traffic lights'.
+            Piece::Titlebar => &[
+                Color,
+                Background,
+                BorderColor,
+                BorderBottom,
+                FontFamily,
+                FontSize,
+                FontWeight,
+            ],
+            // Panels: their width and height are the ones you drag.
+            Piece::Sidebar | Piece::BottomPanel | Piece::Claude => PANEL,
+            Piece::ActivityBar | Piece::Tabs => BAR,
+            Piece::ViewHeader => HEADER,
+            Piece::Heading => &[
+                Color,
+                Background,
+                Padding,
+                PaddingTop,
+                PaddingRight,
+                PaddingBottom,
+                PaddingLeft,
+                FontFamily,
+                FontSize,
+                FontWeight,
+                FontStyle,
+                LineHeight,
+                Opacity,
+                TextTransform,
+            ],
+            Piece::Explorer | Piece::Search | Piece::Git | Piece::Debug | Piece::Extensions => {
+                PANEL
+            }
+            Piece::Row
+            | Piece::Tab
+            | Piece::Statusbar
+            | Piece::Message
+            | Piece::Answer
+            | Piece::Thinking
+            | Piece::Tool
+            | Piece::Composer => TEXT_BOX,
+            Piece::Breadcrumbs => BREADCRUMBS,
+            Piece::Editor | Piece::Terminal => &[FontFamily, FontSize],
             _ => &[],
         }
     }
@@ -183,6 +226,139 @@ impl Piece {
         )
     }
 }
+
+/// A box with text in it: what Keel lays over its own look of most pieces.
+const TEXT_BOX: &[Property] = &[
+    Property::Color,
+    Property::Background,
+    Property::BorderColor,
+    Property::Border,
+    Property::BorderTop,
+    Property::BorderRight,
+    Property::BorderBottom,
+    Property::BorderLeft,
+    Property::BorderWidth,
+    Property::BorderRadius,
+    Property::BoxShadow,
+    Property::Opacity,
+    Property::Height,
+    Property::MinHeight,
+    Property::MaxHeight,
+    Property::Width,
+    Property::MinWidth,
+    Property::MaxWidth,
+    Property::Padding,
+    Property::PaddingTop,
+    Property::PaddingRight,
+    Property::PaddingBottom,
+    Property::PaddingLeft,
+    Property::Gap,
+    Property::FontFamily,
+    Property::FontSize,
+    Property::FontWeight,
+    Property::FontStyle,
+    Property::LineHeight,
+];
+
+/// A panel: its box and its text, not its size, which you drag.
+const PANEL: &[Property] = &[
+    Property::Color,
+    Property::Background,
+    Property::BorderColor,
+    Property::Border,
+    Property::BorderTop,
+    Property::BorderRight,
+    Property::BorderBottom,
+    Property::BorderLeft,
+    Property::BorderWidth,
+    Property::BorderRadius,
+    Property::BoxShadow,
+    Property::Opacity,
+    Property::Padding,
+    Property::PaddingTop,
+    Property::PaddingRight,
+    Property::PaddingBottom,
+    Property::PaddingLeft,
+    Property::Gap,
+    Property::FontFamily,
+    Property::FontSize,
+    Property::FontWeight,
+    Property::LineHeight,
+];
+
+/// A bar of tabs or of views: its box and its height.
+const BAR: &[Property] = &[
+    Property::Color,
+    Property::Background,
+    Property::BorderColor,
+    Property::Border,
+    Property::BorderTop,
+    Property::BorderRight,
+    Property::BorderBottom,
+    Property::BorderLeft,
+    Property::BorderWidth,
+    Property::BorderRadius,
+    Property::BoxShadow,
+    Property::Opacity,
+    Property::Height,
+    Property::Padding,
+    Property::PaddingTop,
+    Property::PaddingRight,
+    Property::PaddingBottom,
+    Property::PaddingLeft,
+];
+
+/// A view's title row: a box with text, and how the title is written.
+const HEADER: &[Property] = &[
+    Property::Color,
+    Property::Background,
+    Property::BorderColor,
+    Property::Border,
+    Property::BorderTop,
+    Property::BorderRight,
+    Property::BorderBottom,
+    Property::BorderLeft,
+    Property::BorderWidth,
+    Property::BorderRadius,
+    Property::Opacity,
+    Property::Height,
+    Property::Padding,
+    Property::PaddingTop,
+    Property::PaddingRight,
+    Property::PaddingBottom,
+    Property::PaddingLeft,
+    Property::FontFamily,
+    Property::FontSize,
+    Property::FontWeight,
+    Property::FontStyle,
+    Property::TextTransform,
+];
+
+/// The file's path under its tabs: a box with text, which can go.
+const BREADCRUMBS: &[Property] = &[
+    Property::Color,
+    Property::Background,
+    Property::BorderColor,
+    Property::Border,
+    Property::BorderTop,
+    Property::BorderRight,
+    Property::BorderBottom,
+    Property::BorderLeft,
+    Property::BorderWidth,
+    Property::Opacity,
+    Property::Height,
+    Property::Padding,
+    Property::PaddingTop,
+    Property::PaddingRight,
+    Property::PaddingBottom,
+    Property::PaddingLeft,
+    Property::Gap,
+    Property::FontFamily,
+    Property::FontSize,
+    Property::FontWeight,
+    Property::FontStyle,
+    Property::Display,
+];
 
 /// Old names of pieces that were renamed, and the piece they name now.
 pub const ALIASES: &[(&str, Piece)] = &[];

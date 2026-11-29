@@ -1102,7 +1102,7 @@ impl Workbench {
                 .size_full()
                 .flex()
                 .flex_col()
-                .child(view_header(strings.view_source_control, colors))
+                .child(view_header(strings.view_source_control, colors, cx))
                 .child(empty_state(
                     IconName::GitBranch,
                     strings.scm_no_repository,
@@ -1113,7 +1113,7 @@ impl Workbench {
         }
         let focus = self.focus_handle.clone();
         let by_folder = self.scm.by_folder;
-        let header = view_header(strings.view_source_control, colors)
+        let header = view_header(strings.view_source_control, colors, cx)
             .child(
                 Button::new("scm-pulls")
                     .ghost()

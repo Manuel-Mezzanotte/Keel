@@ -875,6 +875,9 @@ pub(crate) fn run(out: PathBuf, project: Option<PathBuf>, file: Option<PathBuf>)
         let data = paths::data_dir();
         crate::recent::init(paths::recent_projects_file(&data), cx);
         let settings = Settings::load(paths::user_settings_file(&data), project.as_deref());
+        // The style of the data folder, as at a start: the script puts one
+        // there for KEEL_SNAPSHOTS_STYLE.
+        crate::user_style::init(paths::user_style_file(&data), true, false, cx);
         crate::theme::apply(
             &crate::theme::ThemeChoice::from_settings(&settings),
             None,

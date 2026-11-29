@@ -75,7 +75,7 @@ impl Workbench {
                 .child(
                     div()
                         .flex_1()
-                        .child(heading(strings.agent_recent_chats, colors)),
+                        .child(heading(strings.agent_recent_chats, colors, cx)),
                 )
                 .child(
                     Button::new("agent-all-chats")

@@ -1213,7 +1213,7 @@ impl Workbench {
         self.active = index;
         let editor = self.panes[index].editor.clone();
         editor.update(cx, |editor, cx| editor.focus(window, cx));
-        self.reveal_active_in_tree();
+        self.reveal_active_in_tree(cx);
         self.ensure_line_blame(cx);
         self.note_active_editor(cx);
     }
@@ -1245,7 +1245,7 @@ impl Workbench {
         if let Some(index) = focused.filter(|index| *index != self.active) {
             self.auto_save_on(false, window, cx);
             self.active = index;
-            self.reveal_active_in_tree();
+            self.reveal_active_in_tree(cx);
             self.ensure_line_blame(cx);
             self.note_active_editor(cx);
             self.publish_editors(window, cx);

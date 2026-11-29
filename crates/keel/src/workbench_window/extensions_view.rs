@@ -902,7 +902,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .child(heading("Open VSX", colors));
+            .child(heading("Open VSX", colors, cx));
         if let Some(error) = &self.store.error {
             return view.child(note(error.clone(), colors)).into_any_element();
         }
@@ -1103,7 +1103,7 @@ impl Workbench {
         let strings = self.strings();
         let focus = self.focus_handle.clone();
         let has_updates = !self.store.updates.is_empty();
-        let header = view_header(strings.view_extensions, colors)
+        let header = view_header(strings.view_extensions, colors, cx)
             .child(
                 Button::new("extensions-check")
                     .ghost()
@@ -1298,7 +1298,7 @@ impl Workbench {
             .child(
                 div()
                     .pt_3()
-                    .child(heading(strings.extensions_tools, colors)),
+                    .child(heading(strings.extensions_tools, colors, cx)),
             )
             .child(div().px_1().flex().flex_col().children([
                 tool(

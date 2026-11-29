@@ -374,7 +374,7 @@ impl Workbench {
             self.tree_changed();
             self.tree_selection = Some(path);
             self.tree_extras.selected.clear();
-            self.scroll_tree_to_selection();
+            self.scroll_tree_to_selection(cx);
         }
         cx.notify();
     }
@@ -584,7 +584,7 @@ impl Workbench {
         if let Some(index) = found {
             self.tree_selection = Some(self.tree_rows[index].path.clone());
             self.tree_extras.selected.clear();
-            self.scroll_tree_to_selection();
+            self.scroll_tree_to_selection(cx);
             cx.notify();
         }
         true
@@ -618,7 +618,7 @@ impl Workbench {
                         Some(
                             div()
                                 .id(("tree-filter-match", index))
-                                .h(px(ROW_HEIGHT))
+                                .h(px(super::explorer::row_height(cx)))
                                 .mx_1()
                                 .px_2()
                                 .flex()

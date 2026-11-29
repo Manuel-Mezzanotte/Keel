@@ -21,6 +21,7 @@ use gpui_kit_assets::IconName;
 use super::agent_panel::{AgentStatus, Attachment, Permission};
 use super::shell::{Colors, chevron_turn};
 use super::*;
+use crate::user_style::Restyle as _;
 
 /// How many lines of a file difference a tool shows before "…".
 const DIFF_LINES: usize = 14;
@@ -1002,6 +1003,11 @@ impl Workbench {
                 let fork =
                     idle && self.agent_panel.agent.is_some() && self.agent_panel.session.is_some();
                 let asking = self.agent_panel.rewinding == Some(index);
+                let mine = crate::user_style::refinement(
+                    &[style::Piece::Claude, style::Piece::Message],
+                    style::States::NONE,
+                    cx,
+                );
                 let bubble = div().flex().justify_end().child(
                     div()
                         .max_w(px(self.agent_width * 0.84))
@@ -1013,6 +1019,7 @@ impl Workbench {
                         .text_size(px(13.))
                         .line_height(px(19.))
                         .text_color(colors.text)
+                        .restyle(mine.as_ref())
                         .child(text.clone()),
                 );
                 let actions = if asking {
@@ -1118,11 +1125,21 @@ impl Workbench {
                     let fork = self.agent_panel.agent.is_some()
                         && self.agent_panel.session.is_some()
                         && (thread.message_ids.contains_key(&index) || last == Some(index));
+                    let mine = crate::user_style::refinement(
+                        &[style::Piece::Claude, style::Piece::Answer],
+                        style::States::NONE,
+                        cx,
+                    );
                     div()
                         .group(group.clone())
                         .flex()
                         .flex_col()
-                        .child(div().text_size(px(13.)).child(TextView::new(state)))
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .restyle(mine.as_ref())
+                                .child(TextView::new(state)),
+                        )
                         .when(!live, |answer| {
                             answer.child(
                                 div()
@@ -1234,6 +1251,14 @@ impl Workbench {
                                 .text_size(px(12.5))
                                 .line_height(px(19.))
                                 .text_color(colors.muted)
+                                .restyle(
+                                    crate::user_style::refinement(
+                                        &[style::Piece::Claude, style::Piece::Thinking],
+                                        style::States::NONE,
+                                        cx,
+                                    )
+                                    .as_ref(),
+                                )
                                 .child(text.trim().to_owned()),
                         )
                     })
@@ -1334,6 +1359,10 @@ impl Workbench {
                     }
                 }))
         });
+        let piece = [style::Piece::Claude, style::Piece::Tool];
+        let states = style::States::NONE.with(style::States::ACTIVE, open);
+        let mine = crate::user_style::refinement(&piece, states, cx);
+        let mine_hover = crate::user_style::hover_refinement(&piece, states, cx);
         let row = div()
             .id(("agent-tool", index))
             .h(px(28.))
@@ -1343,9 +1372,13 @@ impl Workbench {
             .gap(px(8.))
             .text_size(px(12.))
             .rounded(px(8.))
+            .restyle(mine.as_ref())
             .when(expandable, |row| {
                 row.cursor_pointer()
-                    .hover(|row| row.bg(colors.hover.opacity(0.6)))
+                    .hover(|row| {
+                        row.bg(colors.hover.opacity(0.6))
+                            .restyle(mine_hover.as_ref())
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.agent_panel.open_tools.remove(&index) {
                             this.agent_panel.open_tools.insert(index);
@@ -2064,6 +2097,14 @@ impl Workbench {
                         })
                         .bg(colors.editor)
                         .shadow_sm()
+                        .restyle(
+                            crate::user_style::refinement(
+                                &[style::Piece::Claude, style::Piece::Composer],
+                                style::States::NONE.with(style::States::FOCUSED, typing),
+                                cx,
+                            )
+                            .as_ref(),
+                        )
                         .flex()
                         .flex_col()
                         .gap_1()

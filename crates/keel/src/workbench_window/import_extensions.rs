@@ -214,12 +214,11 @@ impl Workbench {
             .flex()
             .items_center()
             .gap_1()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(heading(&strings.import_heading(editor), colors)),
-            )
+            .child(div().flex_1().min_w_0().child(heading(
+                &strings.import_heading(editor),
+                colors,
+                cx,
+            )))
             .when(to_install > 0, |header| {
                 header.child(
                     Button::new("cursor-install-all")
@@ -272,7 +271,7 @@ impl Workbench {
                 .map(|(index, entry)| self.render_cursor_entry(index, entry, colors, cx))
                 .collect();
             if !rows.is_empty() {
-                view = view.child(heading(title, colors)).children(rows);
+                view = view.child(heading(title, colors, cx)).children(rows);
             }
         }
         view.into_any_element()

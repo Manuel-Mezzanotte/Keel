@@ -497,7 +497,7 @@ impl Workbench {
         let strings = self.strings();
         if self.project.root.is_none() {
             return div()
-                .child(view_header(strings.view_search, colors))
+                .child(view_header(strings.view_search, colors, cx))
                 .child(empty_state(
                     IconName::TextSearch,
                     strings.no_folder_title,
@@ -587,7 +587,7 @@ impl Workbench {
             list.into_any_element()
         };
 
-        let header = view_header(strings.view_search, colors)
+        let header = view_header(strings.view_search, colors, cx)
             .child(
                 Button::new("search-open-results")
                     .ghost()
@@ -822,7 +822,11 @@ impl Workbench {
                             div()
                                 .flex()
                                 .items_center()
-                                .child(div().flex_1().child(heading(strings.search_recent, colors)))
+                                .child(div().flex_1().child(heading(
+                                    strings.search_recent,
+                                    colors,
+                                    cx,
+                                )))
                                 .child(
                                     Button::new("clear-recent-searches")
                                         .ghost()
@@ -843,7 +847,7 @@ impl Workbench {
                     .pt_2()
                     .flex()
                     .flex_col()
-                    .child(heading(strings.search_go_to, colors))
+                    .child(heading(strings.search_go_to, colors, cx))
                     .children(tools),
             )
     }

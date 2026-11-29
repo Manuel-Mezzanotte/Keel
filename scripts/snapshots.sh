@@ -7,7 +7,8 @@
 #   scripts/snapshots.sh <out-folder> [project] [file]
 #
 # KEEL_SNAPSHOTS_ONLY=scm,flat-chiaro takes only the pictures whose names
-# hold one of the words.
+# hold one of the words. KEEL_SNAPSHOTS_STYLE=fixtures/style/far-from-keel.css
+# draws them with that style.css.
 set -eu
 
 out="${1:?usage: scripts/snapshots.sh <out-folder> [project] [file]}"
@@ -38,4 +39,7 @@ if [ -f fixtures/extensions/vsauto-ghost-local-0.6.1-editor-layout.vsix ]; then
     --install-extension fixtures/extensions/vsauto-ghost-local-0.6.1-editor-layout.vsix >/dev/null
 fi
 mkdir -p "$out"
+if [ -n "${KEEL_SNAPSHOTS_STYLE:-}" ]; then
+  cp "$KEEL_SNAPSHOTS_STYLE" "$data/style.css"
+fi
 KEEL_DATA_DIR="$data" KEEL_SNAPSHOTS="$out" target/debug/keel "$project" "$file"

@@ -116,7 +116,7 @@ impl Workbench {
         let strings = self.strings();
         let chosen = self.shown_configuration();
         let has_session = self.debug.session().is_some();
-        let header = view_header(strings.view_debug, colors)
+        let header = view_header(strings.view_debug, colors, cx)
             .child(
                 Button::new("debug-configure")
                     .ghost()

@@ -76,21 +76,25 @@ impl Render for PanelResize {
 
 impl Workbench {
     /// The terminals' font and keys, from the `terminal.integrated.*`
-    /// settings VS Code uses.
+    /// settings VS Code uses; the user's style.css wins over them.
     pub(super) fn terminal_look(&self, cx: &App) -> TerminalLook {
-        let font_family = self
-            .settings
-            .string("terminal.integrated.fontFamily")
-            .filter(|family| !family.trim().is_empty())
-            .map(|family| {
-                // VS Code takes a CSS list; the first font is the one.
-                let first = family.split(',').next().unwrap_or(family);
-                first.trim().trim_matches(['\'', '"']).to_owned().into()
+        let piece = [style::Piece::BottomPanel, style::Piece::Terminal];
+        let font_family = crate::user_style::font_family(&piece, cx)
+            .or_else(|| {
+                self.settings
+                    .string("terminal.integrated.fontFamily")
+                    .filter(|family| !family.trim().is_empty())
+                    .map(|family| {
+                        // VS Code takes a CSS list; the first font is the one.
+                        let first = family.split(',').next().unwrap_or(family);
+                        first.trim().trim_matches(['\'', '"']).to_owned().into()
+                    })
             })
             .unwrap_or_else(|| cx.theme().mono_font_family.clone());
-        let font_size = self
-            .settings
-            .number("terminal.integrated.fontSize")
+        let font_size = crate::user_style::of(&piece, style::States::NONE, cx)
+            .length(style::Field::FontSize)
+            .map(f64::from)
+            .or_else(|| self.settings.number("terminal.integrated.fontSize"))
             .map_or(TERMINAL_FONT_SIZE, |size| size.clamp(6., 72.) as f32);
         let option_is_meta = self
             .settings
