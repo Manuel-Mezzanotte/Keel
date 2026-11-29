@@ -27,10 +27,15 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
   «visto» per file, come su GitHub; le modifiche di ogni turno sotto la
   risposta; gli spazi da nascondere; «Fai rivedere a Claude», con i
   problemi sotto le loro righe.
-- **L'adattatore nuovo** (da fare): l'uscita dei comandi mentre girano, il
-  prossimo messaggio suggerito (Tab lo accetta), i livelli di ragionamento
-  di ogni modello, la modifica di un messaggio già mandato, i subagenti che
-  si rivedono riaprendo la chat, il comando `/plugin`.
+- **L'adattatore nuovo, 0.113** (fatto): l'uscita di un comando riempie la
+  sua riga mentre gira; il prossimo messaggio che Claude suggerisce compare
+  in grigio nel campo vuoto, e Tab o → lo scrive (un interruttore nelle
+  Impostazioni lo spegne, perché costa una richiesta a ogni turno); la
+  matita sul tuo messaggio lo riapre nel campo, da cambiare e rimandare da
+  quel punto, in una copia della chat; un errore dice cosa è successo, come
+  un modello che chiede crediti; `/plugin` è nel menu `/`. I livelli di
+  ragionamento di ogni modello vengono dall'adattatore. I subagenti mostrati
+  a parte arrivano con «Cosa gira in sottofondo».
 - **Cercare nelle chat** (da fare), nel testo e non solo nei titoli.
 - **Una domanda a lato** (da fare): ⌘; o `/btw`, legge la chat ma la
   risposta non ci entra.
@@ -70,19 +75,24 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
 
 ### Il motore
 
-- **GPUI Kit 0.11 e GPUI 0.3.14** (da fare): le pieghe per livello («Piega
-  al livello 1, 2, 3…»), «Riduci movimento» di macOS, l'a capo più veloce
-  nei file grandi, le correzioni della scrittura con le tastiere asiatiche,
-  il primo passo verso VoiceOver. Keel non deve pesare di più.
+- **GPUI Kit 0.11 e GPUI 0.3.14** (fatto): le pieghe per livello («Piega
+  al livello 1» fino a 7, ⌘K ⌘1…7), «Riduci movimento» di macOS anche nelle
+  animazioni di GPUI, l'a capo più veloce nei file grandi, le correzioni
+  della scrittura con le tastiere asiatiche, il primo passo verso VoiceOver.
+  Keel pesa meno: 146 MB 40 secondi dopo l'avvio, contro i 180 MB del 27
+  novembre.
 
 ### Da correggere
 
-- **L'adattatore di Claude partito da solo** (da fare), in un avvio senza
-  usare Claude.
-- **Un Keel che non si chiudeva** (da fare) con il segnale di chiusura
-  mentre l'adattatore era acceso.
-- **Pulsanti oltre il bordo** (da fare) con il pannello di Claude stretto e
-  nella barra della scheda di una modifica.
+- **L'adattatore di Claude partito da solo** (fatto): in Keel niente lo
+  avvia senza che tu lo chieda, e ora un test lascia una finestra da sola
+  per un minuto e controlla.
+- **Un Keel che non si chiudeva** (fatto) con il segnale di chiusura: non è
+  più successo. Con l'adattatore acceso Keel si chiude in meno di tre
+  secondi, e l'adattatore finisce con lui.
+- **Pulsanti oltre il bordo** (fatto) con il pannello di Claude stretto,
+  nella barra della scheda di una modifica, nel Git Graph e nella pagina di
+  tutte le modifiche.
 - **I difetti delle prove a mano della 0.1.3** (da fare), quando arrivano.
 
 *Passano alla 0.1.5: «Risolvi con Claude» sui conflitti, le azioni di

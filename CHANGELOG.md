@@ -28,10 +28,15 @@ the version comes out the section gets its date and the marks go.*
   "viewed" for each file, as on GitHub; the changes of each turn under the
   answer; whitespace hidden on request; "Ask Claude to review", with the
   problems under their lines.
-- **The new adapter** (to do): commands' output as they run, the next
-  message suggested (Tab takes it), each model's reasoning levels, editing a
-  message already sent, subagents shown again when a chat reopens, the
-  `/plugin` command.
+- **The new adapter, 0.113** (done): a command's output fills its row
+  while it runs; the next message Claude suggests shows in grey in the
+  empty box, and Tab or → writes it there (a switch in Settings turns it
+  off, as it costs a request each turn); the pencil on your message opens
+  it in the box to change and send again, from that point, in a copy of
+  the chat; an error says what happened, such as a model that needs usage
+  credits; `/plugin` is in the `/` menu. Each model's reasoning levels come
+  from the adapter. Subagents shown apart come with "What runs in the
+  background".
 - **Search in chats** (to do), in their text and not only their titles.
 - **A side question** (to do): ⌘; or `/btw` reads the chat, and the answer
   does not go into it.
@@ -70,19 +75,21 @@ the version comes out the section gets its date and the marks go.*
 
 ### The engine
 
-- **GPUI Kit 0.11 and GPUI 0.3.14** (to do): folding by level ("Fold Level
-  1, 2, 3…"), macOS's Reduce motion, faster wrapping in large files, fixes
-  for typing with Asian keyboards, the first step towards VoiceOver. Keel
-  must not weigh more.
+- **GPUI Kit 0.11 and GPUI 0.3.14** (done): folding by level ("Fold Level
+  1" to 7, ⌘K ⌘1…7), macOS's Reduce motion in GPUI's own animations too,
+  faster wrapping in large files, fixes for typing with Asian keyboards,
+  the first step towards VoiceOver. Keel weighs less: 146 MB 40 seconds
+  after starting, against 180 MB on 27 November.
 
 ### To fix
 
-- **Claude's adapter starting by itself** (to do), in a start without using
-  Claude.
-- **A Keel that did not quit** (to do) on the quit signal while the adapter
-  was on.
-- **Buttons past the edge** (to do) with a narrow Claude panel and in the
-  bar of a change's tab.
+- **Claude's adapter starting by itself** (done): nothing in Keel starts
+  it unasked, and a test now leaves a window alone for a minute to check.
+- **A Keel that did not quit** (done) on the quit signal: it did not
+  happen again. With the adapter on, Keel quits in under three seconds and
+  the adapter ends with it.
+- **Buttons past the edge** (done) with a narrow Claude panel, in the bar
+  of a change's tab, in the Git Graph and on the page of all changes.
 - **The defects of 0.1.3's tests by hand** (to do), when they come.
 
 *Moved to 0.1.5: "Resolve with Claude" on conflicts, GitHub Actions in the

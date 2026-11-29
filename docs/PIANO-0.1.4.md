@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. Il lavoro parte col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare».*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofase 1 fatta il 29 novembre**, su `develop`, con le prove a mano ancora da fare (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -321,6 +321,55 @@ Restano in `IDEE.md`, e alcuni sono diventati più facili:
 - **VoiceOver**, dopo il motore nuovo (7);
 - **l'editor dei conflitti a tre colonne;**
 - **Go e Swift**, i colori dal language server, il rebase interattivo, la copertura dei test nel margine.
+
+## Com'è andata
+
+### Sottofase 1 — Le fondamenta (29 novembre)
+
+**Fatto**, un commit per argomento su `develop`:
+- **Pulsanti oltre il bordo** (`9c1732d`, `ca114d9`). Con il pannello di Claude stretto, la scheda di una modifica e la barra delle sue schede vanno a capo invece di uscire. Nella pagina di tutte le modifiche i pulsanti passano sotto il titolo. Nel Git Graph stretto la descrizione tiene il suo spazio, mentre data, autore e hash si accorciano con i puntini.
+- **L'adattatore partito da solo** (`9c1732d`). Nel codice non c'è nessun avvio automatico: l'adattatore parte solo con un clic o un tasto nel pannello. Nella misura del 27 novembre era acceso probabilmente per un clic sulla finestra in primo piano. Il test `claude_does_not_start_by_itself` lascia una finestra col pannello in vista per un minuto e controlla che non parta niente.
+- **Keel che non si chiudeva:** non si è ripetuto. Con l'adattatore acceso, al segnale di chiusura Keel si chiude in meno di 3 secondi. L'adattatore finisce con lui, perché si ferma quando Keel chiude il suo ingresso.
+- **GPUI Kit 0.10 e poi 0.11, su `gpui-pre` 0.3.14** (`24e4806`, `8309a78`):
+  - la copia di gpui-base con le modifiche di Keel è rifatta sulla 0.11 (l'elenco è in `vendor/gpui-base/KEEL.md`);
+  - le pieghe ora le fa gpui-base, e quelle di Keel sono state tolte;
+  - nuovo: «Piega al livello 1…7» (⌘K ⌘1…7), come in VS Code, con il blocco del cursore che resta aperto;
+  - dal motore arrivano AccessKit, l'a capo più veloce nei file grandi, le correzioni per le tastiere asiatiche, e «Riduci movimento» rispettato anche dalle animazioni di GPUI.
+- **L'adattatore 0.113** (`1904341`):
+  - **l'uscita di un comando** riempie la sua riga mentre gira: le ultime 6 righe, la riga aperta finché il comando non finisce, «exit N» in rosso se finisce male. Keel chiede `terminal_output` e `terminal_output_delta` in `initialize`;
+  - **il prossimo messaggio suggerito** (`prompt_suggestions_update`) compare in grigio nel campo vuoto, con il tasto «Tab» accanto al modello. Tab, → o un clic sul tasto lo scrivono nel campo, e mandare un messaggio lo consuma. Si spegne in Impostazioni › File e finestre › Claude › «Prossimo messaggio suggerito» (acceso di serie), perché costa una richiesta in più a ogni turno;
+  - **la matita sui tuoi messaggi** («Modifica e rimanda») riapre il messaggio nel campo, e la chat riparte da lì in una copia; quella di prima resta nell'elenco. Prende il posto di «Riprendi da qui in una chat nuova», che faceva la stessa cosa;
+  - **gli errori dicono cosa è successo:** «API error: 429 Usage credits are required for this model · model not changed» invece di «Internal error (-32603)», preso da `data.details`. Un'opzione rifiutata, come Fable senza crediti, non resta scritta sul pulsante;
+  - **`/plugin`** è nel menu `/` (137 comandi);
+  - **i livelli di ragionamento** vengono dalle opzioni dell'adattatore, che a ogni cambio di modello le manda tutte, e Keel le sostituisce intere.
+
+**Diverso dal piano:**
+- **Modificare un messaggio nella stessa chat** non si può ancora. `_session/rewind` l'adattatore lo dà solo ai programmi che si dichiarano JetBrains AIR. Dichiararsi AIR però cambia il modo in cui arrivano strumenti, permessi e piani: per esempio sparisce `rawInput`, che Keel usa. Per ora la matita fa una copia della chat da prima del messaggio. Si potrà rivedere con la sottofase 3, se userà l'indice delle sessioni AIR.
+- **I subagenti che si rivedono riaprendo la chat** (0.109.1) riguardano i programmi che mostrano i subagenti a parte. In Keel i loro passi restano righe della chat, come prima. A parte arriveranno con «Cosa gira in sottofondo».
+- **I livelli di ragionamento** Keel li leggeva già dall'adattatore. Con la 0.113, sul tuo account, sono gli stessi per Opus, Sonnet e Haiku; su Sonnet e Haiku sparisce «Veloce».
+
+**Da controllare con la versione nuova:**
+- **l'ordine delle opzioni:** Keel le cerca per nome, non per posizione;
+- **un abbonamento non valido** arriva come account non collegato, e Keel mostra il collegamento;
+- **Remote Control:** in Keel non c'è niente da fare;
+- **i server MCP rifiutati:** l'adattatore lo scrive nella chat, come riga citata;
+- **il collegamento IDE** con Claude Code 2.1.329: il server di Keel offre ancora tutti gli strumenti, Claude Code ne usa solo meno. Va provato a mano (prova 7).
+
+**Misure:** Keel pesa 146 MB 40 secondi dopo l'avvio, nelle tre prove, contro i 180 MB del 27 novembre. Gira in un processo solo, e il primo disegno arriva in 359–586 ms.
+
+**Controlli:**
+- 614 test, tutti verdi, e clippy pulito;
+- le foto di `scripts/snapshots.sh` guardate: lo stile fluttuante Mezzanotte intero, con `claude-thinking-open` (l'uscita del comando) e la nuova `claude-suggestion`;
+- con l'adattatore vero (il test `real_adapter`, senza mandare messaggi): `initialize`, una sessione nuova, l'elenco delle chat, i comandi con `/plugin`, il cambio di modello su tutti e cinque (Fable rifiutato per i crediti).
+
+**Le tue prove a mano:**
+1. In un file Rust lungo, ⌘K ⌘1 piega al primo livello e ⌘K ⌘2 al secondo; il blocco col cursore resta aperto. ⌘K ⌘J riapre tutto.
+2. Stringi il pannello di Claude al minimo con una modifica aperta: i pulsanti vanno a capo e niente esce. Prova lo stesso col Git Graph in un gruppo stretto.
+3. Chiedi a Claude di far girare un comando lungo, per esempio `cargo test`: la riga si riempie mentre gira e si chiude quando finisce.
+4. A risposta finita, nel campo vuoto compare in grigio il messaggio suggerito, con «Tab» accanto al modello. Tab lo scrive, e puoi cambiarlo prima di mandarlo. Il suggerimento non arriva a ogni risposta: Claude Code lo propone quando ne ha uno.
+5. Passa su un tuo messaggio e premi la matita: la chat riparte da lì con il messaggio nel campo, e la chat di prima resta nell'elenco.
+6. Scegli Fable 5.2 nel modello: senza crediti l'avviso dice perché, e il pulsante resta su Opus. Se invece cambia, rimetti Opus: scegliere il modello non costa niente, i messaggi sì.
+7. Nel terminale di Keel lancia `claude` e poi `/ide`: deve collegarsi a Keel, vedere la selezione dell'editor e aprire le differenze nell'editor.
 
 ## Fonti
 
