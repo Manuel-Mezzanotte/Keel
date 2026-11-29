@@ -60,18 +60,21 @@ the version comes out the section gets its date and the marks go.*
 
 ### Your own style
 
-- **Your `style.css`** (to do): a CSS file in Keel's data folder changes the
-  whole interface: colours, fonts, sizes, spacing, corners, borders,
-  shadows, pieces to hide, floating or attached panels.
+- **Your `style.css`** (done): a CSS file in Keel's data folder changes the
+  whole interface: the palette's colours, the fonts, and the sizes,
+  spacing, corners, borders and shadows of the window's pieces; pieces to
+  hide, the sidebar on the right, panels attached to the window's edge.
+  "Preferences: Open My Style" opens it, with examples in comments.
   - **Your file always wins:** it comes after Keel's values and the theme,
     it applies before the window shows, and updates never touch it.
   - **The names of the pieces stay stable** across versions: a renamed
     piece keeps its old name too, and a piece that goes is reported in the
     Output.
-  - **It applies as you save.** A mistake names its line and the rest of
-    the file holds; "Use my style" in Settings turns it off; starting with
-    ⌥ held, Keel starts without it.
-  - **A page with every name**, and suggestions as you type.
+  - **It applies as you save.** A mistake names its line in the Output and
+    the rest of the file holds; "Use My Style" in Settings turns it off;
+    starting with ⌥ held, Keel starts without it.
+  - **A page with every name,** [docs/STILE.md](docs/STILE.md) (in
+    Italian), and Keel's names suggested as you write the file.
 
 ### The engine
 

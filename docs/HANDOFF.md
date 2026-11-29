@@ -253,6 +253,8 @@ Trovati il 22 novembre misurando e fotografando Keel per la pagina di presentazi
 
 **Deciso il 29 novembre:** entra nella 0.1.4, punto 10 di [`PIANO-0.1.4.md`](PIANO-0.1.4.md), in CSS e con tutte e tre le fasi qui sotto. Questo è il progetto da cui si parte; il piano ha le scelte prese con l'autore.
 
+**Fatto il 29 novembre,** sottofase 2 della 0.1.4: il crate `style` legge il file, `crates/keel/src/user_style.rs` lo mette sopra il tema e sui pezzi. Tutti i nomi sono in [`STILE.md`](STILE.md); cosa è diverso da qui sotto, e le prove a mano, nel «Com'è andata» del piano. Un pezzo nuovo prende un nome in `crates/style/src/names.rs` (con le proprietà che usa), chiede il suo aspetto con `user_style::refinement` e lo mette sopra il suo con `.restyle(…)`; la pagina va aggiornata, e un test lo controlla.
+
 L'idea è permettere a chi usa Keel di cambiarne l'aspetto con un suo file, come `userChrome.css` di Firefox e le mod di Zen. Vale solo per le cose visive, non per quelle essenziali.
 
 - **Il file:** `style.css` nella cartella dei dati, accanto a `settings.json`, aperto con il comando «Apri il mio stile».

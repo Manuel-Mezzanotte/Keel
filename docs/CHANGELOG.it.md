@@ -59,19 +59,23 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
 
 ### Lo stile personale
 
-- **Il tuo `style.css`** (da fare): un file CSS nella cartella dei dati di
-  Keel cambia tutta l'interfaccia: colori, caratteri, misure, spazi, angoli,
-  bordi, ombre, pezzi da nascondere, pannelli fluttuanti o attaccati.
+- **Il tuo `style.css`** (fatto): un file CSS nella cartella dei dati di
+  Keel cambia tutta l'interfaccia: i colori della tavolozza, i caratteri, e
+  misure, spazi, angoli, bordi e ombre dei pezzi della finestra; pezzi da
+  nascondere, la barra laterale a destra, pannelli attaccati al bordo della
+  finestra. «Preferenze: Apri il mio stile» lo apre, con degli esempi nei
+  commenti.
   - **Il tuo file vince sempre:** viene dopo i valori di Keel e del tema, si
     applica prima che la finestra compaia, e gli aggiornamenti non lo
     toccano.
   - **I nomi dei pezzi restano stabili** tra le versioni: un pezzo
     rinominato tiene anche il nome vecchio, e se uno sparisce l'Output lo
     dice.
-  - **Si applica appena salvi.** Un errore indica la riga e il resto del
-    file vale; «Usa il mio stile» nelle Impostazioni lo spegne; avviando
-    con ⌥ Keel parte senza.
-  - **Una pagina con tutti i nomi**, e i suggerimenti mentre scrivi.
+  - **Si applica appena salvi.** Un errore indica la sua riga nell'Output e
+    il resto del file vale; «Usa il mio stile» nelle Impostazioni lo spegne;
+    avviando con ⌥ Keel parte senza.
+  - **Una pagina con tutti i nomi,** [STILE.md](STILE.md), e i nomi di Keel
+    suggeriti mentre scrivi il file.
 
 ### Il motore
 

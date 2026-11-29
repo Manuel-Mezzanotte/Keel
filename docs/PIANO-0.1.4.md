@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofase 1 fatta il 29 novembre**, su `develop`, con le prove a mano ancora da fare (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -370,6 +370,64 @@ Restano in `IDEE.md`, e alcuni sono diventati più facili:
 5. Passa su un tuo messaggio e premi la matita: la chat riparte da lì con il messaggio nel campo, e la chat di prima resta nell'elenco.
 6. Scegli Fable 5.2 nel modello: senza crediti l'avviso dice perché, e il pulsante resta su Opus. Se invece cambia, rimetti Opus: scegliere il modello non costa niente, i messaggi sì.
 7. Nel terminale di Keel lancia `claude` e poi `/ide`: deve collegarsi a Keel, vedere la selezione dell'editor e aprire le differenze nell'editor.
+
+### Sottofase 2 — Lo stile personale (29 novembre)
+
+**Fatto**, in commit piccoli su `develop`:
+- **Il lettore** (`b9a274b`): un crate nuovo, `style`, legge il file con `cssparser` e `cssparser-color` (MPL-2.0, nelle licenze). Prima le regole come sono scritte, con le loro righe; poi selettori, variabili e valori. Ogni problema ha la sua riga e il resto del file vale. Come in CSS, più nomi vincono su meno, l'ultima regola sulla prima, `!important` su tutte.
+- **Il file, la tavolozza e i caratteri** (`9b8f834`):
+  - `style.css` sta nella cartella dei dati e si legge prima della prima finestra;
+  - «Preferenze: Apri il mio stile» lo scrive con degli esempi nei commenti;
+  - la tavolozza di `:root` va sui colori del tema come ultimo passo di `theme::apply`, così vince su ogni tema e sul passaggio al modo scuro;
+  - il carattere dell'interfaccia viene da `:root`, quello del codice e la dimensione dell'editor da `.editor`;
+  - salvato in Keel si applica subito in tutte le finestre; salvato con un'altra app, quando Keel torna davanti;
+  - i problemi vanno nell'Output, e la barra di stato dice quanti sono;
+  - «Usa il mio stile» (Impostazioni › Interfaccia › Il tuo stile) lo spegne senza riavviare;
+  - avviando con ⌥ Keel parte senza, finché il file non si salva di nuovo.
+- **Le parti principali** (`dbd8696`): ogni pezzo chiede al file il suo aspetto e lo mette sopra quello di Keel con un `StyleRefinement` di GPUI, già risolto nei colori. Il file vince dove dice qualcosa, Keel resta in tutto il resto. Valgono finestra, barra del titolo, barra laterale con le sue viste, intestazioni, titoletti e righe, schede, percorso, pannello in basso, terminale, barra di stato, e il pannello di Claude con messaggi, risposte, ragionamento, strumenti e campo. `--editor-background` arriva anche all'editor del codice, che disegna il suo sfondo.
+- **Da nascondere** (`3400458`): `display: none` su barra di stato, riga delle viste, barra delle schede, percorso e minimappa; l'editor non si nasconde mai.
+- **Le posizioni** (`34de294`): `side` mette la barra laterale a destra e Claude a sinistra, con le maniglie e il trascinamento specchiati. `floating: off` attacca la barra laterale o Claude al bordo della finestra.
+- **I suggerimenti** (`b547644`): in `style.css` l'editor propone i nomi giusti per il punto del cursore, e il file non va più al language server CSS, che segnava come errori le proprietà di Keel.
+- **I numeri di riga e la casella di ricerca** (`b87d5af`): `.gutter` e `.file-search`. Tolti i nomi dei pezzi che Keel non applica ancora, perché i suggerimenti non propongano niente che non fa niente.
+- **La pagina con tutti i nomi** (`fb9f9c1`): [`STILE.md`](STILE.md), tenuta completa da un test.
+- **Due correzioni trovate in chiusura:**
+  - con un pannello attaccato al bordo, il trascinamento che lo allarga toglieva uno spazio che non c'era più (`b335c53`);
+  - `font-family: system-ui` faceva elencare a GPUI Kit tutti i caratteri del Mac, e il primo disegno arrivava 130 ms dopo. Ora vale il carattere dell'interfaccia di prima, che è quello del Mac, e l'elenco si legge solo per un carattere con un nome (`047260e`).
+
+**Diverso dal piano:**
+- **Palette dei comandi, menu, avvisi, suggerimenti, Impostazioni, Output e Problemi** non hanno un nome loro: sono controlli di gpui-component, e seguono i colori della tavolozza. Si potranno aggiungere senza rompere niente.
+- **`.row`** vale per le righe dell'albero dei file; le righe di Git e della ricerca restano come sono.
+- **La barra del titolo** non cambia altezza né spazio a sinistra: sono quelli dei pallini della finestra.
+- **`font-size` su `:root`** non c'è: Keel scrive le misure dei testi pezzo per pezzo, quindi la dimensione va data ai pezzi.
+- **Solo caratteri installati:** GPUI si ferma se disegna con un carattere che il Mac non ha, quindi Keel usa il primo della lista che c'è, e l'Output dice quando non ce n'è nessuno.
+- **`floating: off`** vale nello stile «Pannelli sospesi», per la barra laterale e Claude; nello stile piatto i pannelli sono già attaccati.
+- **Il carattere del terminale** vale per i terminali aperti dopo.
+
+**Controlli:**
+- 638 test, tutti verdi (17 di `style`); clippy pulito;
+- le foto di `scripts/snapshots.sh` con lo stile di prova `fixtures/style/far-from-keel.css` (`KEEL_SNAPSHOTS_STYLE`), e senza stile, per vedere che l'aspetto di serie non sia cambiato;
+- una foto con la barra laterale a destra e attaccata, la barra di stato e le schede nascoste.
+
+**Misure,** con `Keel.app` in versione finale e lo script della sottofase 1 (40 secondi dopo l'avvio, tre avvii):
+
+| | Senza stile | Con lo stile di prova |
+|---|---|---|
+| memoria | 71–76 MB | 73–77 MB |
+| primo disegno | 321–368 ms | 324–365 ms |
+| CPU da fermo, in 10 secondi | 0,00 s | 0,01 s |
+
+Lo stile non pesa: stessa memoria, stessi tempi, un processo solo. Queste misure sono state prese a Mac fermo da quasi tre ore, con lo schermo spento: vanno confrontate tra loro, non con i 146 MB della sottofase 1, presi a schermo acceso.
+
+**Le tue prove a mano** (a versione finita):
+1. «Preferenze: Apri il mio stile»: si apre `style.css` con gli esempi. Togli i commenti al blocco `:root`, cambia `--accent` e salva: cambia subito, in tutte le finestre.
+2. Scrivi `.tabz { height: 28px; }` e salva: nell'Output c'è la riga con «forse .tabs?», e la barra di stato dice quanti problemi ci sono.
+3. Copia nel file `fixtures/style/far-from-keel.css` e salva: cambiano schede, righe dell'albero, barra di stato, pannelli e Claude.
+4. `.sidebar { side: right; floating: off; }`: la barra laterale va a destra, attaccata al bordo, e Claude a sinistra. Allargali tutti e due trascinando il bordo.
+5. `.statusbar { display: none; }` e `.tabs { display: none; }`: spariscono; togli le righe e tornano.
+6. Scrivi `.ta` o `border-b` o `var(--acc` nel file: compaiono i suggerimenti giusti.
+7. Impostazioni › Interfaccia › Il tuo stile: spegni e riaccendi «Usa il mio stile».
+8. Chiudi Keel e riaprilo tenendo premuto ⌥: parte senza stile, e la barra di stato lo dice. Salva `style.css` e torna.
+9. Cambia `style.css` con un'altra app, come TextEdit, e torna su Keel: si applica.
 
 ## Fonti
 
