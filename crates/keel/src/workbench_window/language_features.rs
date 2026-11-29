@@ -99,6 +99,11 @@ pub(super) struct LanguageFeatures {
     pub(super) language_id: String,
     pub(super) extension: Option<ExtensionCompletions>,
     pub(super) session: Rc<RefCell<CompletionSession>>,
+    /// The user's style.css: Keel's own names, and no CSS server.
+    pub(super) style_file: bool,
+    /// The interface's language when the editor opened, for the names'
+    /// kinds.
+    pub(super) italian: bool,
 }
 
 impl LanguageFeatures {
@@ -172,6 +177,9 @@ impl CompletionProvider for LanguageFeatures {
     ) -> Task<anyhow::Result<CompletionResponse>> {
         let text = text.to_string();
         let offset = offset.min(text.len());
+        if self.style_file {
+            return Task::ready(Ok(style_completions(&text, offset, self.italian)));
+        }
         let start = word_start(&text, offset);
         let query = text[start..offset].to_owned();
         let position = lsp_position(&text, offset);
@@ -294,6 +302,11 @@ impl CompletionProvider for LanguageFeatures {
         if is_word_character(character) {
             return true;
         }
+        // A piece after `.`, a state after `:`, a name with its dashes, a
+        // colour after `var(`.
+        if self.style_file && matches!(character, '.' | ':' | '-' | '(' | ' ') {
+            return true;
+        }
         let typed = character.to_string();
         if self
             .extension
@@ -313,6 +326,43 @@ impl CompletionProvider for LanguageFeatures {
                     .is_some_and(|triggers| triggers.contains(&typed))
             })
     }
+}
+
+/// The names Keel knows for the place of the cursor in the user's
+/// style.css, each replacing the word written so far.
+fn style_completions(text: &str, offset: usize, italian: bool) -> CompletionResponse {
+    let found = style::suggestions(text, offset);
+    let range = lsp_types::Range {
+        start: lsp_position(text, found.start),
+        end: lsp_position(text, offset),
+    };
+    let items = found
+        .items
+        .into_iter()
+        .map(|item| {
+            let (kind, it, en) = match item.kind {
+                style::SuggestionKind::Piece => (CompletionItemKind::CLASS, "pezzo", "piece"),
+                style::SuggestionKind::State => (CompletionItemKind::ENUM_MEMBER, "stato", "state"),
+                style::SuggestionKind::Property => {
+                    (CompletionItemKind::PROPERTY, "proprietà", "property")
+                }
+                style::SuggestionKind::Variable => (CompletionItemKind::COLOR, "colore", "colour"),
+                style::SuggestionKind::Keyword => (CompletionItemKind::KEYWORD, "valore", "value"),
+            };
+            CompletionItem {
+                label: item.label.clone(),
+                kind: Some(kind),
+                detail: Some(if italian { it } else { en }.to_owned()),
+                filter_text: Some(item.label.clone()),
+                text_edit: Some(CompletionTextEdit::Edit(TextEdit {
+                    range,
+                    new_text: item.label,
+                })),
+                ..Default::default()
+            }
+        })
+        .collect();
+    CompletionResponse::Array(items)
 }
 
 /// Turns the servers' items into what the menu shows: snippets expanded,
@@ -524,6 +574,8 @@ impl Workbench {
             language_id: document.language_id.clone(),
             extension,
             session: pane.completions.clone(),
+            style_file: self.is_user_style_uri(&pane.uri),
+            italian: self.language == UiLanguage::Italian,
         });
         pane.editor.update(cx, |editor, cx| {
             let lsp = editor.lsp_mut();
@@ -1256,6 +1308,48 @@ mod window_tests {
             let editor = view.active_editor().unwrap().read(cx);
             (editor.value().to_string(), editor.selected_range())
         })
+    }
+
+    /// In the user's style.css: Keel's own names, each replacing the word
+    /// written so far, and no CSS server.
+    #[gpui::test]
+    fn the_style_file_suggests_keel_s_names(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            crate::workbench_window::init(cx);
+        });
+        let folder = tempfile::tempdir().unwrap();
+        let data = std::fs::canonicalize(folder.path()).unwrap();
+        let file = crate::paths::user_style_file(&data);
+        std::fs::write(&file, "").unwrap();
+        let settings_file = crate::paths::user_settings_file(&data);
+        std::fs::write(&settings_file, "{ \"keel.language\": \"en\" }").unwrap();
+        let settings = Settings::load(&settings_file, None);
+        let opening = Opening::new(None, Some(file.clone())).with_data_dir(data.clone());
+        let (view, cx) =
+            cx.add_window_view(|window, cx| Workbench::new(opening, settings, None, window, cx));
+        type_text(&view, ".ta", cx);
+        let items = completions(&view, cx);
+        let labels: Vec<&str> = items.iter().map(|item| item.label.as_str()).collect();
+        assert_eq!(labels, ["tabs", "tab"]);
+        assert_eq!(items[0].detail.as_deref(), Some("piece"));
+        type_text(&view, ".tab { border-b", cx);
+        let items = completions(&view, cx);
+        pick(&view, &items, "border-bottom", cx);
+        assert_eq!(text_and_selection(&view, cx).0, ".tab { border-bottom");
+        type_text(&view, ".tab { color: var(--acc", cx);
+        let items = completions(&view, cx);
+        pick(&view, &items, "--accent", cx);
+        assert_eq!(
+            text_and_selection(&view, cx).0,
+            ".tab { color: var(--accent"
+        );
+        view.read_with(cx, |view, _| {
+            let uri = view.panes[view.active].uri.clone();
+            assert!(view.is_user_style_uri(&uri));
+            assert!(view.languages.servers_for(&uri).is_empty());
+        });
     }
 
     #[gpui::test]

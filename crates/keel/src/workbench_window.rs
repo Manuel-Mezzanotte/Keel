@@ -1099,6 +1099,22 @@ impl Workbench {
         }
     }
 
+    /// Whether `uri` is the user's style.css.
+    pub(super) fn is_user_style_uri(&self, uri: &str) -> bool {
+        let Some(data) = &self.data_dir else {
+            return false;
+        };
+        let Some(path) = Uri::parse(uri).and_then(|uri| uri.file_path()) else {
+            return false;
+        };
+        let style = crate::paths::user_style_file(data);
+        path == style
+            || std::fs::canonicalize(&path)
+                .ok()
+                .zip(std::fs::canonicalize(&style).ok())
+                .is_some_and(|(path, style)| path == style)
+    }
+
     /// Adds a line to the Output view.
     fn log(&mut self, line: impl Into<String>) {
         self.log_to(panel_views::OutputChannel::Keel, line);
@@ -1990,7 +2006,11 @@ impl Workbench {
     }
 
     fn notify_host(&self, method: &str, params: Value) {
-        self.languages.document_event(method, &params);
+        // The user's style.css is Keel's CSS, not a browser's: a CSS server
+        // would mark Keel's own properties as mistakes.
+        if !self.is_user_style_uri(params["uri"].as_str().unwrap_or_default()) {
+            self.languages.document_event(method, &params);
+        }
         if let Some(extensions) = &self.extensions {
             let _ = extensions.host.notify(method, params);
         }

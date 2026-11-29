@@ -17,9 +17,11 @@ use cssparser::{
 };
 
 mod names;
+mod suggest;
 mod value;
 
 pub use names::{ALIASES, PaletteColor, Piece, Property, REMOVED, States, nearest};
+pub use suggest::{Suggestion, SuggestionKind, Suggestions, suggestions};
 pub use value::{Color, Expected, Field, LineHeight, Rgba, Shadow, Side, Transform, Value};
 
 /// Something of the file Keel could not use, and where it is.
