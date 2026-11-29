@@ -315,7 +315,13 @@ impl Workbench {
         } else {
             bounds.right() - event.event.position.x
         };
-        let width = f32::from(from_edge) - self.look.gap();
+        // No space beside a panel attached to the window's edge.
+        let edge = if crate::user_style::attached(style::Piece::Claude, cx) {
+            0.
+        } else {
+            self.look.gap()
+        };
+        let width = f32::from(from_edge) - edge;
         let room = f32::from(bounds.size.width) * 0.7;
         self.agent_width = width.clamp(AGENT_MIN_WIDTH, room.max(AGENT_MIN_WIDTH));
         self.session_changed(cx);

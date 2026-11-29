@@ -976,7 +976,13 @@ impl Workbench {
         } else {
             event.event.position.x - bounds.left()
         };
-        let width = f32::from(from_edge) - self.look.gap();
+        // No space before a sidebar attached to the window's edge.
+        let edge = if crate::user_style::attached(style::Piece::Sidebar, cx) {
+            0.
+        } else {
+            self.look.gap()
+        };
+        let width = f32::from(from_edge) - edge;
         let room = (f32::from(bounds.size.width) * 0.5).max(SIDEBAR_MIN_WIDTH);
         self.sidebar_width = width.clamp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH.min(room));
         self.session_changed(cx);
