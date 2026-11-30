@@ -122,12 +122,116 @@ impl Repo {
     }
 }
 
+/// The files a new working folder needs that git does not carry: those
+/// `.worktreeinclude` lists, in `.gitignore`'s syntax (as `.env`), and
+/// Claude Code's local settings of the project. Copied from `root` to the
+/// same places in `worktree`; what was copied, from the top.
+pub fn copy_included(root: &Path, worktree: &Path) -> std::io::Result<Vec<String>> {
+    let mut wanted: Vec<PathBuf> = Vec::new();
+    let local = root.join(".claude/settings.local.json");
+    if local.is_file() {
+        wanted.push(local);
+    }
+    let include = root.join(".worktreeinclude");
+    if include.is_file() {
+        let mut builder = ignore::gitignore::GitignoreBuilder::new(root);
+        if let Some(error) = builder.add(&include) {
+            return Err(std::io::Error::other(error.to_string()));
+        }
+        let matcher = builder
+            .build()
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        let worktrees = root.join(".claude/worktrees");
+        // Every file, ignored ones too: `.env` is ignored by git.
+        let walk = ignore::WalkBuilder::new(root)
+            .hidden(false)
+            .ignore(false)
+            .git_ignore(false)
+            .git_global(false)
+            .git_exclude(false)
+            .parents(false)
+            .filter_entry(move |entry| {
+                let name = entry.file_name();
+                name != ".git"
+                    && name != "node_modules"
+                    && name != "target"
+                    && entry.path() != worktrees
+            })
+            .build();
+        for entry in walk.flatten() {
+            let path = entry.path();
+            if entry.file_type().is_some_and(|kind| kind.is_file())
+                && matcher.matched_path_or_any_parents(path, false).is_ignore()
+                && !wanted.iter().any(|known| known == path)
+            {
+                wanted.push(path.to_path_buf());
+            }
+        }
+    }
+    let mut copied = Vec::new();
+    for path in wanted {
+        let Ok(relative) = path.strip_prefix(root) else {
+            continue;
+        };
+        let target = worktree.join(relative);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(&path, &target)?;
+        copied.push(relative.to_string_lossy().replace('\\', "/"));
+    }
+    copied.sort();
+    Ok(copied)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
 
     use super::*;
     use crate::tests::{git, repository};
+
+    #[test]
+    fn a_new_worktree_gets_the_files_git_does_not_carry() {
+        let folder = tempfile::tempdir().unwrap();
+        let repo = repository(folder.path());
+        let root = repo.root();
+        fs::write(root.join(".gitignore"), ".env\nconfig/*.local.json\n").unwrap();
+        fs::write(root.join(".env"), "KEY=1\n").unwrap();
+        fs::create_dir_all(root.join("config")).unwrap();
+        fs::write(root.join("config/db.local.json"), "{}").unwrap();
+        fs::write(root.join("config/other.json"), "{}").unwrap();
+        fs::create_dir_all(root.join(".claude")).unwrap();
+        fs::write(root.join(".claude/settings.local.json"), "{}").unwrap();
+        fs::write(
+            root.join(".worktreeinclude"),
+            "# for the worktrees\n.env\nconfig/*.local.json\n",
+        )
+        .unwrap();
+        let path = root.join(".claude/worktrees/calm-tide");
+        repo.add_worktree(&path, "claude/calm-tide", "main")
+            .unwrap();
+        let copied = copy_included(root, &path).unwrap();
+        assert_eq!(
+            copied,
+            [
+                ".claude/settings.local.json",
+                ".env",
+                "config/db.local.json"
+            ]
+        );
+        assert_eq!(fs::read_to_string(path.join(".env")).unwrap(), "KEY=1\n");
+        assert!(!path.join("config/other.json").exists());
+        // The worktree itself is never copied into itself.
+        assert!(!path.join(".claude/worktrees").exists());
+        // Without the file, only Claude's local settings.
+        fs::remove_file(root.join(".worktreeinclude")).unwrap();
+        let other = tempfile::tempdir().unwrap();
+        assert_eq!(
+            copy_included(root, other.path()).unwrap(),
+            [".claude/settings.local.json"]
+        );
+    }
 
     #[test]
     fn the_list_reads_every_kind_of_worktree() {

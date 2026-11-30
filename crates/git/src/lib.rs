@@ -18,7 +18,7 @@ pub use history::{
 };
 pub use hunks::{Hunk, HunkKind, apply_hunk, block_text, hunks, revert_hunk, unified_patch};
 pub use status::{Change, FileStatus, Status, parse as parse_status};
-pub use worktrees::{Worktree, parse_worktrees};
+pub use worktrees::{Worktree, copy_included, parse_worktrees};
 
 /// What git said when a command failed, ready to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
