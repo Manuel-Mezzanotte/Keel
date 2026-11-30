@@ -2854,6 +2854,7 @@ impl Render for Workbench {
         let root = self.claude_diff_actions(root, cx);
         let root = self.agent_panel_actions(root, cx);
         let root = self.agent_findings_actions(root, cx);
+        let root = self.side_question_actions(root, cx);
         let root = self.web_preview_actions(root, cx);
         let root = self.editing_actions(root, cx);
         let root = self.find_actions(root, cx);

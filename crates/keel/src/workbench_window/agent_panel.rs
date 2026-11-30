@@ -272,6 +272,8 @@ pub(super) struct ChatState {
     pub(super) viewed: Vec<(PathBuf, u64)>,
     /// The problems Claude's last review found, not fixed yet.
     pub(super) findings: Vec<super::agent_findings::Finding>,
+    /// A question on the side of the chat, and its answer.
+    pub(super) side: Option<super::side_question::SideQuestion>,
     /// The entry of the message whose turn runs or ran last.
     pub(super) turn: Option<usize>,
     /// The message whose code is to come back, after a second click.
@@ -318,6 +320,7 @@ impl Default for ChatState {
             turn_changes: Vec::new(),
             viewed: Vec::new(),
             findings: Vec::new(),
+            side: None,
             turn: None,
             rewinding: None,
             worktree: None,
@@ -853,6 +856,29 @@ impl Workbench {
                     && params["update"]["sessionUpdate"] == "available_commands_update"
                 {
                     self.agent_panel.commands = ai::session_meta::slash_commands(&params["update"]);
+                    // Keel's own: a question on the side.
+                    if !self
+                        .agent_panel
+                        .commands
+                        .iter()
+                        .any(|command| command.name == super::side_question::COMMAND)
+                    {
+                        self.agent_panel.commands.push(ai::session_meta::SlashCommand {
+                            name: super::side_question::COMMAND.to_owned(),
+                            description: self
+                                .words(
+                                    "Una domanda a lato: Claude legge la chat, la risposta non ci entra (⌘;)",
+                                    "A side question: Claude reads the chat, the answer does not go in it (⌘;)",
+                                )
+                                .to_owned(),
+                            hint: Some(self.words("domanda", "question").to_owned()),
+                        });
+                    }
+                }
+                // What a copy of a chat answers to a side question.
+                if method == "session/update" && self.side_question_update(&params) {
+                    cx.notify();
+                    return;
                 }
                 // What `/usage` answers, in its own session.
                 if method == "session/update"
@@ -877,6 +903,10 @@ impl Workbench {
                 }
             }
             AgentEvent::Request { id, method, params } => {
+                // A copy asked a side question reads, never writes.
+                if self.side_question_request(&id, &method, &params) {
+                    return;
+                }
                 // A permission, or a file read or written, for its chat.
                 match params["sessionId"]
                     .as_str()
@@ -1247,6 +1277,18 @@ impl Workbench {
     pub(super) fn send_to_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.agent_panel.input.read(cx).value().trim().to_owned();
         if text.is_empty() && self.agent_panel.attachments.is_empty() {
+            return;
+        }
+        // `/btw`: a question on the side, out of the chat.
+        if let Some(question) = super::side_question::side_question_of(&text) {
+            let question = question.to_owned();
+            if !question.is_empty() {
+                self.agent_panel.input.update(cx, |input, cx| {
+                    input.set_value("", window, cx);
+                    input.set_rows(2, cx);
+                });
+                self.ask_side_question(question, window, cx);
+            }
             return;
         }
         let mut blocks = vec![acp::text_block(&text)];
@@ -2529,7 +2571,14 @@ mod tests {
                 view.agent_option("model").unwrap().current.as_deref(),
                 Some("opus")
             );
-            assert_eq!(view.agent_panel.commands.len(), 3);
+            // The agent's three, and Keel's own `/btw`.
+            assert_eq!(view.agent_panel.commands.len(), 4);
+            assert!(
+                view.agent_panel
+                    .commands
+                    .iter()
+                    .any(|command| command.name == "btw")
+            );
             assert!(
                 view.agent_panel
                     .account
@@ -2882,6 +2931,101 @@ mod tests {
             assert!(view.agent_panel.others.is_empty());
             assert!(view.agent_panel.thread.entries.is_empty());
         });
+    }
+
+    /// A side question: asked in a copy of the chat, answered in its card,
+    /// and the chat stays as it was; the copy is deleted, and what it asks
+    /// to change is refused.
+    #[gpui::test]
+    fn a_side_question_leaves_the_chat_as_it_was(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("prices.ts")).unwrap();
+        std::fs::write(&path, "const low = 90;\n").unwrap();
+        let other = project.path().join("README.md");
+        std::fs::write(&other, "# Prices\n").unwrap();
+        let document = Document::open(&other).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.layout.agent = true;
+            workbench
+        });
+        view.update_in(cx, |view, window, cx| view.open_agent(window, cx));
+        wait_until(cx, "the session", |cx| {
+            view.read_with(cx, |view, _| view.agent_panel.session.is_some())
+        });
+        send(&view, cx, "ciao");
+        wait_until(cx, "the answer", |cx| {
+            last_answer(&view, cx).as_deref() == Some("You said: ciao")
+        });
+        let before = view.read_with(cx, |view, _| view.agent_panel.thread.entries.clone());
+
+        // ⌘; readies the box; `/btw` asks on the side.
+        view.update_in(cx, |view, window, cx| view.start_side_question(window, cx));
+        assert_eq!(
+            view.read_with(cx, |view, cx| view
+                .agent_panel
+                .input
+                .read(cx)
+                .value()
+                .to_string()),
+            "/btw "
+        );
+        send(&view, cx, "/btw why 95?");
+        wait_until(cx, "the side answer", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel.side.as_ref().is_some_and(|side| side.done)
+            })
+        });
+        let copy = view.read_with(cx, |view, _| {
+            let side = view.agent_panel.side.clone().unwrap();
+            assert!(
+                side.answer.starts_with("You said: why 95?"),
+                "{}",
+                side.answer
+            );
+            assert_eq!(side.error, None);
+            // The chat is as it was, and its session too.
+            assert_eq!(view.agent_panel.thread.entries, before);
+            assert_ne!(side.session, view.agent_panel.session);
+            side.session.unwrap()
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert!(cx.debug_bounds("agent-side-question").is_some());
+        // The copy is gone from Claude Code's chats.
+        view.update_in(cx, |view, window, cx| {
+            view.refresh_agent_history(window, cx)
+        });
+        wait_until(cx, "the chats", |cx| {
+            view.read_with(cx, |view, _| !view.agent_panel.chats.is_empty())
+        });
+        assert!(view.read_with(cx, |view, _| {
+            view.agent_panel.chats.iter().all(|chat| chat.id != copy)
+        }));
+
+        // What the copy asks to change is refused.
+        send(&view, cx, &format!("/btw edit {} 90 95", path.display()));
+        wait_until(cx, "the refused edit", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel.side.as_ref().is_some_and(|side| side.done)
+            })
+        });
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "const low = 90;\n");
+        view.read_with(cx, |view, _| {
+            assert_eq!(view.agent_panel.thread.entries, before);
+            assert!(view.agent_panel.permissions.is_empty());
+        });
+        view.update(cx, |view, cx| view.close_side_question(cx));
+        assert!(view.read_with(cx, |view, _| view.agent_panel.side.is_none()));
     }
 
     /// A chat in a worktree of its own: Claude works in .claude/worktrees

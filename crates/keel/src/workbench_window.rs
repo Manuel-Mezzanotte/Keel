@@ -83,6 +83,7 @@ mod search_view;
 mod settings_page;
 mod settings_view;
 mod setup_sheet;
+mod side_question;
 pub(crate) use intro::{WelcomePending, first_start};
 pub(crate) use setup_sheet::InstallShellCommand;
 pub use updates::start_pending_update;
@@ -179,6 +180,7 @@ pub(crate) use pull_requests::{CreatePullRequest, OpenBranchPullRequest, OpenPul
 pub(crate) use scm_worktrees::CreateWorktree;
 pub(crate) use search_results::OpenSearchResults;
 pub(crate) use shell::window_options;
+pub(crate) use side_question::AskSideQuestion;
 pub(crate) use signature_help::TriggerParameterHints;
 pub(crate) use source_control::{
     CheckoutBranch, Commit, CommitAmend, CompareWithBase, CreateBranch, DiscardAll,

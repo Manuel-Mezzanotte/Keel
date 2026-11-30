@@ -652,6 +652,12 @@ pub const COMMANDS: &[KeelCommand] = &[
         context: None,
     },
     KeelCommand {
+        id: "keel.agent.sideQuestion",
+        action: || Box::new(crate::workbench_window::AskSideQuestion),
+        default_key: Some("cmd+;"),
+        context: None,
+    },
+    KeelCommand {
         id: "keel.agent.review",
         action: || Box::new(crate::workbench_window::AskClaudeReview),
         default_key: None,
@@ -1831,7 +1837,7 @@ mod tests {
         let (bindings, warnings) =
             read_user_bindings(Path::new("/nonexistent/keel/keybindings.json"));
         assert!(bindings.is_empty() && warnings.is_empty());
-        assert_eq!(keel_bindings(&[]).len(), 140);
+        assert_eq!(keel_bindings(&[]).len(), 141);
     }
 
     #[test]
