@@ -744,6 +744,8 @@ impl Workbench {
             // Files may have changed in another app, such as Claude Code.
             if window.is_window_active() {
                 crate::mac::attention_seen();
+                // The chat in view is seen now.
+                this.agent_panel.chat.unread = false;
                 // The style too, saved in another editor.
                 if crate::user_style::reload_if_changed(cx) {
                     this.style_changed(window, cx);

@@ -37,17 +37,34 @@ impl Drop for Awake {
 /// on its icon in the Dock.
 static WAITING: AtomicUsize = AtomicUsize::new(0);
 
-/// Something needs you while Keel is in the background, as Claude asking
-/// for a permission: the Dock's icon counts it and bounces once.
+/// How many of Claude's chats wait for you, for the Dock.
+static CHATS_WAITING: AtomicUsize = AtomicUsize::new(0);
+
+/// Something needs you while Keel is in the background, as a task that
+/// finished: the Dock's icon counts it and bounces once.
 pub fn needs_attention() {
-    let count = WAITING.fetch_add(1, Ordering::Relaxed) + 1;
-    set_dock_badge(Some(&count.to_string()));
+    WAITING.fetch_add(1, Ordering::Relaxed);
+    show_waiting();
     request_attention();
+}
+
+/// Claude's chats that wait for you while Keel is in the background: the
+/// Dock's icon counts them with the rest, and bounces once.
+pub fn chats_waiting(chats: usize) {
+    CHATS_WAITING.store(chats, Ordering::Relaxed);
+    show_waiting();
+    request_attention();
+}
+
+fn show_waiting() {
+    let count = WAITING.load(Ordering::Relaxed) + CHATS_WAITING.load(Ordering::Relaxed);
+    set_dock_badge((count > 0).then(|| count.to_string()).as_deref());
 }
 
 /// Keel came to the front: nothing waits any more.
 pub fn attention_seen() {
-    if WAITING.swap(0, Ordering::Relaxed) > 0 {
+    let had = WAITING.swap(0, Ordering::Relaxed) + CHATS_WAITING.swap(0, Ordering::Relaxed);
+    if had > 0 {
         set_dock_badge(None);
     }
 }

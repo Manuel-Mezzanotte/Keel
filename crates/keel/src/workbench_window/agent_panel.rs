@@ -1064,11 +1064,15 @@ impl Workbench {
         if window.is_window_active() && !background {
             return;
         }
-        if background {
-            self.agent_panel.unread = true;
-        }
+        // Not seen yet: out of view, or with Keel behind another app.
+        self.agent_panel.unread = true;
         if !window.is_window_active() {
-            crate::mac::needs_attention();
+            // The Dock counts the chats that wait for you.
+            let waiting = std::iter::once(&self.agent_panel.chat)
+                .chain(&self.agent_panel.others)
+                .filter(|chat| chat.unread || !chat.permissions.is_empty())
+                .count();
+            crate::mac::chats_waiting(waiting);
         }
         let several = !self.agent_panel.others.is_empty();
         let heading = match self.chat_title(&self.agent_panel.chat) {
