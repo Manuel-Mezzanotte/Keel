@@ -78,6 +78,24 @@ impl Workbench {
         }));
     }
 
+    /// The section with these folders, for a picture: no reading of the
+    /// repository still on its way changes them.
+    #[cfg(feature = "snapshots")]
+    pub(super) fn show_worktrees(
+        &mut self,
+        listed: Vec<git::Worktree>,
+        here: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        self.scm.worktrees = WorktreeList {
+            listed,
+            here,
+            closed: false,
+            task: None,
+        };
+        cx.notify();
+    }
+
     /// "New Worktree…": its name, a fresh one written already, then the
     /// worktree in `.claude/worktrees` on a branch of its own from this
     /// window's.

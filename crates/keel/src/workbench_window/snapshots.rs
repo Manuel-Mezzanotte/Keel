@@ -52,6 +52,15 @@ fn set_style(
     );
 }
 
+/// Writes `text` in Claude's box and sends it.
+fn say(workbench: &mut Workbench, text: &str, window: &mut Window, cx: &mut Context<Workbench>) {
+    workbench
+        .agent_panel
+        .input
+        .update(cx, |input, cx| input.set_value(text.to_owned(), window, cx));
+    workbench.send_to_agent(window, cx);
+}
+
 fn side(view: SideView) -> impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) {
     move |workbench, window, cx| {
         window.close_all_dialogs(cx);
@@ -87,7 +96,52 @@ fn shots() -> Vec<Shot> {
         }));
         shots.push(shot(tag("search"), side(SideView::Search)));
         shots.push(shot(tag("scm"), side(SideView::SourceControl)));
-        shots.push(shot(tag("extensions"), side(SideView::Extensions)));
+        // The Worktrees section, with a chat of Claude in one of them and
+        // a folder gone by hand; nothing is made in the project.
+        shots.push(shot(tag("scm-worktrees"), |workbench, _, cx| {
+            let Some(root) = workbench
+                .scm
+                .repo
+                .as_ref()
+                .map(|repo| repo.root().to_path_buf())
+            else {
+                return;
+            };
+            let worktree = |name: &str, prunable: bool| git::Worktree {
+                path: root.join(".claude/worktrees").join(name),
+                branch: Some(format!("claude/{name}")),
+                head: "4b29c72".to_owned(),
+                main: false,
+                locked: false,
+                prunable,
+            };
+            let listed = vec![
+                git::Worktree {
+                    path: root.clone(),
+                    branch: workbench.scm.status.branch.clone(),
+                    head: "d4a88f4".to_owned(),
+                    main: true,
+                    locked: false,
+                    prunable: false,
+                },
+                worktree("calm-tide", false),
+                worktree("bold-reef", false),
+                worktree("quiet-mast", true),
+            ];
+            workbench.agent_panel.worktree = Some(chat_worktrees::ChatWorktree {
+                name: "calm-tide".to_owned(),
+                path: listed[1].path.clone(),
+                branch: "claude/calm-tide".to_owned(),
+                base: workbench.scm.status.branch.clone().unwrap_or_default(),
+                closed: false,
+            });
+            workbench.show_worktrees(listed, Some(0), cx);
+        }));
+        shots.push(shot(tag("extensions"), |workbench, window, cx| {
+            workbench.agent_panel.worktree = None;
+            workbench.reload_worktrees(cx);
+            side(SideView::Extensions)(workbench, window, cx);
+        }));
         shots.push(shot(tag("panel"), |workbench, _, cx| {
             workbench.layout.show_side_view(SideView::Explorer);
             workbench.layout.agent = false;
@@ -523,15 +577,16 @@ fn shots() -> Vec<Shot> {
         }));
         shots.push(shot(name("claude-thinking-open"), |workbench, _, cx| {
             let entries = &workbench.agent_panel.thread.entries;
-            if let Some(index) = entries
+            let thought = entries
                 .iter()
-                .rposition(|entry| matches!(entry, ai::thread::Entry::Thought(_)))
-            {
+                .rposition(|entry| matches!(entry, ai::thread::Entry::Thought(_)));
+            let command = entries.iter().rposition(
+                |entry| matches!(entry, ai::thread::Entry::Tool(tool) if tool.kind == "execute"),
+            );
+            if let Some(index) = thought {
                 workbench.agent_panel.open_thoughts.insert(index);
             }
-            if let Some(index) = entries.iter().rposition(
-                |entry| matches!(entry, ai::thread::Entry::Tool(tool) if tool.kind == "execute"),
-            ) {
+            if let Some(index) = command {
                 workbench.agent_panel.open_tools.insert(index);
             }
             cx.notify();
@@ -680,6 +735,86 @@ fn shots() -> Vec<Shot> {
                 workbench.accept_agent_change(&file, window, cx);
             },
         ));
+        // Several chats at once, each with its state in the row over the
+        // chat: the circle turns while Claude works, orange waits for you,
+        // blue finished out of view. The first goes on with a long turn,
+        // the second asks to edit a file, the third answers.
+        shots.push(shot(name("claude-chats-two"), |workbench, window, cx| {
+            window.clear_notifications(cx);
+            say(workbench, "wait finché i test non sono finiti", window, cx);
+            workbench.agent_panel.thread.title = Some("Come è fatto il pannello di destra".into());
+            workbench.new_agent_conversation(window, cx);
+            let file = paths::data_dir().join("prezzi.ts");
+            let _ = std::fs::write(&file, "const price = 90;\n");
+            say(
+                workbench,
+                &format!("edit {} 90 95", file.display()),
+                window,
+                cx,
+            );
+        }));
+        shots.push(shot(name("claude-chats-three"), |workbench, window, cx| {
+            workbench.agent_panel.thread.title = Some("Prezzo di alta stagione".into());
+            workbench.new_agent_conversation(window, cx);
+            say(workbench, "Riassumi il README in tre righe", window, cx);
+        }));
+        shots.push(shot(
+            name("claude-chats-states"),
+            |workbench, window, cx| {
+                window.clear_notifications(cx);
+                workbench.agent_panel.thread.title = Some("Il README in tre righe".into());
+                // Asked again and left: it finishes out of view, and the notice
+                // names it.
+                say(workbench, "E ora in una riga", window, cx);
+                workbench.new_agent_conversation(window, cx);
+            },
+        ));
+        // The first one stopped: a grey square.
+        shots.push(shot(
+            name("claude-chats-stopped"),
+            |workbench, window, cx| {
+                window.clear_notifications(cx);
+                let _ = workbench
+                    .with_chat_where(|chat| chat.running, |workbench| workbench.cancel_agent(cx));
+            },
+        ));
+        // The third chat in a worktree of its own: the strip over it.
+        shots.push(shot(name("claude-worktree"), |workbench, window, cx| {
+            window.clear_notifications(cx);
+            let newest = workbench
+                .agent_panel
+                .others
+                .iter()
+                .enumerate()
+                .filter(|(_, chat)| chat.session.is_some())
+                .max_by_key(|(_, chat)| chat.opened)
+                .map(|(index, _)| index);
+            if let Some(index) = newest {
+                workbench.show_chat(index, window, cx);
+            }
+            let path = workbench.agent_folder().join(".claude/worktrees/calm-tide");
+            workbench.agent_panel.worktree = Some(chat_worktrees::ChatWorktree {
+                name: "calm-tide".to_owned(),
+                path,
+                branch: "claude/calm-tide".to_owned(),
+                base: workbench.scm.status.branch.clone().unwrap_or_default(),
+                closed: false,
+            });
+            cx.notify();
+        }));
+        shots.push(shot(name("after-claude-chats"), |workbench, window, cx| {
+            workbench.agent_panel.worktree = None;
+            let others: Vec<u64> = workbench
+                .agent_panel
+                .others
+                .iter()
+                .map(|chat| chat.opened)
+                .collect();
+            for opened in others {
+                workbench.close_chat(opened, window, cx);
+            }
+            cx.notify();
+        }));
         // Logged out: the ways in, in place of the chat.
         if round == 1 {
             shots.push(shot(name("claude-login"), |workbench, window, cx| {
