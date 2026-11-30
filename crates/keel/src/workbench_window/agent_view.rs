@@ -725,7 +725,15 @@ impl Workbench {
                 .flex_col()
                 .gap(px(12.));
             let mut after_user = false;
+            // Each turn ends with what it changed, under its answer.
+            let mut turn_start: Option<usize> = None;
             for (index, entry) in panel.thread.entries.iter().enumerate() {
+                if matches!(entry, Entry::User(_)) {
+                    if let Some(start) = turn_start.take() {
+                        body = body.children(self.render_turn_changes(start, colors, cx));
+                    }
+                    turn_start = Some(index);
+                }
                 // Text with nothing to read, as a replayed chat may have,
                 // leaves no gap.
                 if let Entry::Agent(text) | Entry::Thought(text) = entry
@@ -740,6 +748,12 @@ impl Workbench {
                 }
                 after_user = user;
                 body = body.child(self.render_agent_entry(index, entry, colors, window, cx));
+            }
+            // The last turn's, once it ended.
+            if let Some(start) = turn_start
+                && !(panel.running && panel.turn == Some(start))
+            {
+                body = body.children(self.render_turn_changes(start, colors, cx));
             }
             if panel.running && panel.permissions.is_empty() {
                 body = body.child(working(strings.agent_working, colors, self.look.motion));

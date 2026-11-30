@@ -263,6 +263,11 @@ pub(super) struct ChatState {
     pub(super) review: Vec<super::agent_review::ReviewComment>,
     /// The files before each turn changed them, to bring the code back.
     pub(super) checkpoints: Vec<Checkpoint>,
+    /// What each turn changed, file by file, for the row under its answer.
+    pub(super) turn_changes: Vec<super::agent_review::TurnChange>,
+    /// Changed files marked as looked at, with the mark of their text then:
+    /// a change Claude makes after puts them back to look at.
+    pub(super) viewed: Vec<(PathBuf, u64)>,
     /// The entry of the message whose turn runs or ran last.
     pub(super) turn: Option<usize>,
     /// The message whose code is to come back, after a second click.
@@ -306,6 +311,8 @@ impl Default for ChatState {
             changes: Vec::new(),
             review: Vec::new(),
             checkpoints: Vec::new(),
+            turn_changes: Vec::new(),
+            viewed: Vec::new(),
             turn: None,
             rewinding: None,
             worktree: None,
@@ -442,6 +449,7 @@ impl ChatState {
         self.context = None;
         self.queued = None;
         self.checkpoints.clear();
+        self.turn_changes.clear();
         self.turn = None;
         self.rewinding = None;
     }

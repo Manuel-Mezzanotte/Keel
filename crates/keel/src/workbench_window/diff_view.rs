@@ -41,6 +41,9 @@ pub(super) enum DiffSource {
     /// A change the agent made to a file, by its path: what Keel kept
     /// before against the file now.
     Agent(String),
+    /// What one turn of a chat of Claude changed in the tab's file: its
+    /// text before the turn against what the next turn found, or now.
+    AgentTurn { chat: u64, turn: usize },
     /// What a pull request changes, from where it parted to its last
     /// commit: a file, or all of them with an empty path.
     Pull {
@@ -88,6 +91,9 @@ pub(super) fn diff_uri(path: &str, source: &DiffSource) -> String {
         DiffSource::Clipboard => return format!("keel-clipboard:{path}"),
         DiffSource::Files(other) => return format!("keel-compare:{path}|{other}"),
         DiffSource::Agent(path) => return format!("keel-agent-diff:{path}"),
+        DiffSource::AgentTurn { chat, turn } => {
+            return format!("keel-agent-turn:{chat}/{turn}/{path}");
+        }
         DiffSource::Pull { number, to, .. } => {
             return format!("keel-pull:{number}/{to}/{path}");
         }
@@ -120,6 +126,7 @@ impl Workbench {
             }
             DiffSource::Proposed(_)
             | DiffSource::Agent(_)
+            | DiffSource::AgentTurn { .. }
             | DiffSource::AllChanges
             | DiffSource::LocalHistory(_)
             | DiffSource::Clipboard
@@ -232,6 +239,7 @@ impl Workbench {
                 DiffSource::Files(other) => {
                     format!("{name} ↔ {}", other.rsplit('/').next().unwrap_or(other))
                 }
+                DiffSource::AgentTurn { .. } => format!("{name} ({})", strings.agent_turn_tab),
                 _ => name.to_owned(),
             };
             let state = cx.new(|cx| DiffState::new(Vec::new(), cx));
@@ -280,6 +288,7 @@ impl Workbench {
                 DiffSource::Commit(hash, _) => format!("{name} ({})", &hash[..hash.len().min(8)]),
                 DiffSource::Proposed(tab_name) => tab_name.clone(),
                 DiffSource::Agent(_) => format!("{name} (Claude)"),
+                DiffSource::AgentTurn { .. } => format!("{name} ({})", strings.agent_turn_tab),
                 DiffSource::AllChanges
                 | DiffSource::LocalHistory(_)
                 | DiffSource::Clipboard
@@ -368,6 +377,17 @@ impl Workbench {
                     format!("{} ↔ {}", shown(path), shown(other)),
                     &now(path),
                     &now(other),
+                    ignore,
+                )]);
+            }
+            DiffSource::AgentTurn { chat, turn } => {
+                let (before, after) = self
+                    .agent_turn_texts(*chat, *turn, Path::new(path))
+                    .ok_or_else(|| self.strings().agent_turn_gone.to_owned())?;
+                return Ok(vec![super::diff_model::FileDiff::new(
+                    shown(path),
+                    &before,
+                    &after,
                     ignore,
                 )]);
             }

@@ -6,6 +6,7 @@
 
 use gpui::{AnyElement, StatefulInteractiveElement as _};
 use gpui_component::button::{Button, ButtonVariants as _};
+use gpui_component::checkbox::Checkbox;
 use gpui_component::diff::{Diff, DiffFile, DiffMode, DiffState};
 use gpui_component::input::{Textarea, TextareaState};
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _};
@@ -37,12 +38,37 @@ pub(super) struct AgentChange {
     pub(super) before: Option<String>,
     pub(super) added: usize,
     pub(super) removed: usize,
+    /// Marked as looked at, and not changed since, as on GitHub.
+    pub(super) viewed: bool,
+}
+
+/// What one turn of Claude changed in a file: from the text before the
+/// turn first touched it to the text the next turn found, or the file now.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct TurnChange {
+    /// The entry of the message that began the turn.
+    pub(super) turn: usize,
+    pub(super) path: PathBuf,
+    pub(super) added: usize,
+    pub(super) removed: usize,
+    /// The turn made the file.
+    pub(super) created: bool,
+}
+
+/// The mark of a text, to see whether it changed.
+pub(super) fn text_mark(text: &str) -> u64 {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut hasher = std::hash::DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
 }
 
 impl Workbench {
-    /// Reads again which kept files differ from what is on disk now.
+    /// Reads again which kept files differ from what is on disk now, and
+    /// what each turn changed.
     pub(super) fn refresh_agent_changes(&mut self) {
-        let changes = self
+        let viewed = &self.agent_panel.viewed;
+        let changes: Vec<AgentChange> = self
             .agent_panel
             .snapshots
             .iter()
@@ -54,15 +80,116 @@ impl Workbench {
                 let old = before.as_deref().unwrap_or_default();
                 let new = now.as_deref().unwrap_or_default();
                 let hunks = git::hunks(old, new);
+                let mark = text_mark(new);
                 Some(AgentChange {
                     path: path.clone(),
                     before: before.clone(),
                     added: hunks.iter().map(|hunk| hunk.new.len()).sum(),
                     removed: hunks.iter().map(|hunk| hunk.old.len()).sum(),
+                    viewed: viewed
+                        .iter()
+                        .any(|(known, seen)| known == path && *seen == mark),
                 })
             })
             .collect();
+        // A mark for a file no longer to review goes.
+        self.agent_panel
+            .viewed
+            .retain(|(path, _)| changes.iter().any(|change| change.path == *path));
         self.agent_panel.changes = changes;
+        self.refresh_turn_changes();
+    }
+
+    /// What each turn changed: for each file a turn touched, its text
+    /// before the turn against the text the next turn found, or the file
+    /// now. A file back as it was is left out.
+    fn refresh_turn_changes(&mut self) {
+        let checkpoints = &self.agent_panel.checkpoints;
+        let mut turn_changes = Vec::new();
+        for checkpoint in checkpoints {
+            let after = checkpoints
+                .iter()
+                .filter(|later| later.path == checkpoint.path && later.turn > checkpoint.turn)
+                .min_by_key(|later| later.turn)
+                .map_or_else(
+                    || std::fs::read_to_string(&checkpoint.path).ok(),
+                    |later| later.before.clone(),
+                );
+            if after == checkpoint.before {
+                continue;
+            }
+            let hunks = git::hunks(
+                checkpoint.before.as_deref().unwrap_or_default(),
+                after.as_deref().unwrap_or_default(),
+            );
+            turn_changes.push(TurnChange {
+                turn: checkpoint.turn,
+                path: checkpoint.path.clone(),
+                added: hunks.iter().map(|hunk| hunk.new.len()).sum(),
+                removed: hunks.iter().map(|hunk| hunk.old.len()).sum(),
+                created: checkpoint.before.is_none(),
+            });
+        }
+        self.agent_panel.turn_changes = turn_changes;
+    }
+
+    /// The two texts of what a turn of a chat changed in a file.
+    pub(super) fn agent_turn_texts(
+        &self,
+        chat: u64,
+        turn: usize,
+        path: &Path,
+    ) -> Option<(String, String)> {
+        let panel = &self.agent_panel;
+        let checkpoints = &std::iter::once(&panel.chat)
+            .chain(panel.others.iter())
+            .find(|open| open.opened == chat)?
+            .checkpoints;
+        let first = checkpoints
+            .iter()
+            .find(|checkpoint| checkpoint.turn == turn && checkpoint.path == path)?;
+        let after = checkpoints
+            .iter()
+            .filter(|later| later.path == path && later.turn > turn)
+            .min_by_key(|later| later.turn)
+            .map_or_else(
+                || std::fs::read_to_string(path).ok(),
+                |later| later.before.clone(),
+            );
+        Some((
+            first.before.clone().unwrap_or_default(),
+            after.unwrap_or_default(),
+        ))
+    }
+
+    /// What a turn changed in a file, in a tab.
+    pub(super) fn open_agent_turn_change(
+        &mut self,
+        turn: usize,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let chat = self.agent_panel.opened;
+        self.open_diff(
+            &path.display().to_string(),
+            DiffSource::AgentTurn { chat, turn },
+            window,
+            cx,
+        );
+    }
+
+    /// Marks a changed file as looked at, or to look at again.
+    pub(super) fn toggle_agent_viewed(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let viewed = &mut self.agent_panel.viewed;
+        if viewed.iter().any(|(known, _)| known == path) {
+            viewed.retain(|(known, _)| known != path);
+        } else {
+            let now = std::fs::read_to_string(path).unwrap_or_default();
+            viewed.push((path.to_path_buf(), text_mark(&now)));
+        }
+        self.refresh_agent_changes();
+        cx.notify();
     }
 
     /// Keeps the agent's change to `path`.
@@ -613,7 +740,8 @@ impl Workbench {
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                let (open, accept, reject) = (
+                let (open, accept, reject, seen) = (
+                    change.path.clone(),
                     change.path.clone(),
                     change.path.clone(),
                     change.path.clone(),
@@ -631,12 +759,26 @@ impl Workbench {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_agent_change(&open, window, cx)
                     }))
+                    // Looked at, as on GitHub: the name grows faint.
+                    .child(
+                        Checkbox::new(("agent-change-viewed", index))
+                            .checked(change.viewed)
+                            .xsmall()
+                            .on_click(cx.listener(move |this, _: &bool, _, cx| {
+                                cx.stop_propagation();
+                                this.toggle_agent_viewed(&seen, cx)
+                            })),
+                    )
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .text_color(colors.text)
+                            .text_color(if change.viewed {
+                                colors.faint
+                            } else {
+                                colors.text
+                            })
                             .child(name),
                     )
                     .when(change.before.is_none(), |row| {
@@ -683,6 +825,90 @@ impl Workbench {
                 .child(header)
                 .children(comments)
                 .children(rows)
+                .into_any_element(),
+        )
+    }
+
+    /// Under a turn's answer: the files it changed, each with its lines, a
+    /// click away from what that turn did to it.
+    pub(super) fn render_turn_changes(
+        &self,
+        turn: usize,
+        colors: Colors,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let changed: Vec<&TurnChange> = self
+            .agent_panel
+            .turn_changes
+            .iter()
+            .filter(|change| change.turn == turn)
+            .collect();
+        if changed.is_empty() {
+            return None;
+        }
+        let strings = self.strings();
+        let theme = cx.theme();
+        let (green, red) = (theme.success, theme.danger);
+        let chips: Vec<AnyElement> = changed
+            .iter()
+            .enumerate()
+            .map(|(index, change)| {
+                let name = change
+                    .path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let path = change.path.clone();
+                div()
+                    .id(gpui::ElementId::Name(
+                        format!("turn-change-{turn}-{index}").into(),
+                    ))
+                    .h(px(22.))
+                    .px(px(7.))
+                    .flex()
+                    .items_center()
+                    .gap(px(5.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(colors.border.opacity(0.7))
+                    .text_size(px(11.5))
+                    .cursor_pointer()
+                    .hover(|chip| chip.bg(colors.hover))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_agent_turn_change(turn, &path, window, cx)
+                    }))
+                    .child(div().text_color(colors.muted).child(name))
+                    .when(change.created, |chip| {
+                        chip.child(div().text_color(colors.faint).child(strings.agent_new_file))
+                    })
+                    .child(div().text_color(green).child(format!("+{}", change.added)))
+                    .child(div().text_color(red).child(format!("−{}", change.removed)))
+                    .into_any_element()
+            })
+            .collect();
+        Some(
+            div()
+                .id(("turn-changes", turn))
+                .debug_selector(move || format!("turn-changes-{turn}"))
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .id(("turn-changes-mark", turn))
+                        .pr(px(2.))
+                        .tooltip(move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(strings.agent_turn_changes)
+                                .build(window, cx)
+                        })
+                        .child(
+                            Icon::new(IconName::Pencil)
+                                .xsmall()
+                                .text_color(colors.faint),
+                        ),
+                )
+                .children(chips)
                 .into_any_element(),
         )
     }
@@ -751,7 +977,16 @@ impl Workbench {
             .changes
             .iter()
             .any(|change| change.path == Path::new(path));
-        let (accept, reject) = (PathBuf::from(path), PathBuf::from(path));
+        let (accept, reject, seen) = (
+            PathBuf::from(path),
+            PathBuf::from(path),
+            PathBuf::from(path),
+        );
+        let viewed = self
+            .agent_panel
+            .changes
+            .iter()
+            .any(|change| change.path == Path::new(path) && change.viewed);
         // Where this file is among Claude's changes, as Cursor's review bar
         // says it, with the files before and after a click away.
         let changes: Vec<PathBuf> = self
@@ -845,6 +1080,24 @@ impl Workbench {
             })
             .when(waiting, |toolbar| {
                 toolbar
+                    .child(
+                        div()
+                            .id("agent-tab-viewed-box")
+                            .px_1()
+                            .tooltip(move |window, cx| {
+                                gpui_component::tooltip::Tooltip::new(strings.agent_viewed_tip)
+                                    .build(window, cx)
+                            })
+                            .child(
+                                Checkbox::new("agent-tab-viewed")
+                                    .checked(viewed)
+                                    .small()
+                                    .label(strings.agent_viewed)
+                                    .on_click(cx.listener(move |this, _: &bool, _, cx| {
+                                        this.toggle_agent_viewed(&seen, cx)
+                                    })),
+                            ),
+                    )
                     .child(
                         Button::new("agent-tab-reject")
                             .ghost()
@@ -1146,6 +1399,93 @@ mod tests {
             assert!(view.agent_panel.changes.is_empty());
             assert!(view.agent_panel.snapshots.is_empty());
             assert!(!view.documents.contains_key(&uri));
+        });
+    }
+
+    /// Each turn shows under its answer the files it changed, and a click
+    /// opens what that turn did; a file marked as viewed is to view again
+    /// once Claude changes it again.
+    #[gpui::test]
+    fn each_turn_shows_what_it_changed_and_files_are_viewed(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("prices.ts")).unwrap();
+        std::fs::write(
+            &path,
+            "const low = 90;\nconst a = 1;\nconst b = 2;\nconst high = 150;\n",
+        )
+        .unwrap();
+        let other = project.path().join("README.md");
+        std::fs::write(&other, "# Prices\n").unwrap();
+        let document = Document::open(&other).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.open_agent(window, cx);
+            workbench
+        });
+        wait_until(cx, "the agent", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel.status == super::super::agent_panel::AgentStatus::Ready
+            })
+        });
+        agent_edit(&view, cx, &path, "90", "95");
+        // Viewed: it stays so while the file stays as it is.
+        view.update(cx, |view, cx| view.toggle_agent_viewed(&path, cx));
+        assert!(view.read_with(cx, |view, _| view.agent_panel.changes[0].viewed));
+        agent_edit(&view, cx, &path, "150", "180");
+        assert!(!view.read_with(cx, |view, _| view.agent_panel.changes[0].viewed));
+
+        // Two turns, each with its own line.
+        let turns: Vec<usize> = view.read_with(cx, |view, _| {
+            view.agent_panel
+                .thread
+                .entries
+                .iter()
+                .enumerate()
+                .filter(|(_, entry)| matches!(entry, ai::thread::Entry::User(_)))
+                .map(|(index, _)| index)
+                .collect()
+        });
+        assert_eq!(turns.len(), 2);
+        view.read_with(cx, |view, _| {
+            let changed: Vec<(usize, usize, usize)> = view
+                .agent_panel
+                .turn_changes
+                .iter()
+                .map(|change| (change.turn, change.added, change.removed))
+                .collect();
+            assert_eq!(changed, [(turns[0], 1, 1), (turns[1], 1, 1)]);
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        for turn in &turns {
+            let selector = Box::leak(format!("turn-changes-{turn}").into_boxed_str());
+            assert!(cx.debug_bounds(selector).is_some(), "{selector}");
+        }
+
+        // The first turn's differences: only its 95, not the 180 after it.
+        view.update_in(cx, |view, window, cx| {
+            view.open_agent_turn_change(turns[0], &path, window, cx)
+        });
+        view.read_with(cx, |view, _| {
+            let uri = view.panes[view.active].uri.clone();
+            assert!(uri.starts_with("keel-agent-turn:"), "{uri}");
+            let Some(Backing::Diff(tab)) = view.documents.get(&uri).map(|doc| &doc.backing) else {
+                panic!()
+            };
+            let (_, old, new, block) = tab.doc.as_ref().unwrap().block(0, 0).unwrap();
+            assert!(old.contains("low = 90") && old.contains("high = 150"));
+            assert!(new.contains("low = 95") && new.contains("high = 150"));
+            assert_eq!((block.old, block.new), (0..1, 0..1));
+            assert_eq!(tab.doc.as_ref().unwrap().file_lines(0).unwrap().2.len(), 1);
         });
     }
 
