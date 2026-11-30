@@ -39,8 +39,9 @@ struct Fake {
     next_id: u64,
     /// Sessions: id, cwd and what was said, for `session/load`.
     sessions: Vec<Session>,
-    /// Messages read while waiting for an answer, handled after.
-    queued: Vec<Value>,
+    /// Answers read by a later question while an earlier one waited for
+    /// its own.
+    answers: Vec<Value>,
     /// Titles given with `session/set_title`, by session.
     titles: Vec<(String, String)>,
     /// The client takes the next message suggested (`session.promptSuggestions`).
@@ -67,24 +68,41 @@ impl Fake {
         );
     }
 
-    /// Asks the client and waits for its answer; a `session/cancel` meanwhile
-    /// makes it `None`.
+    /// Asks the client and waits for its answer; a `session/cancel` of the
+    /// same session meanwhile makes it `None`. The other sessions go on
+    /// while it waits, as with the real adapter: a new chat opens, another
+    /// one answers.
     fn ask(&mut self, method: &str, params: Value) -> Option<Value> {
         self.next_id += 1;
         let id = format!("agent-{}", self.next_id);
         self.send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
-        while let Ok(message) = self.incoming.recv() {
-            if message["id"] == json!(id) && message.get("method").is_none() {
-                return message.get("result").cloned();
+        loop {
+            // Read already by a question asked after this one.
+            if let Some(at) = self
+                .answers
+                .iter()
+                .position(|answer| answer["id"] == json!(id))
+            {
+                return self.answers.remove(at).get("result").cloned();
+            }
+            let Ok(message) = self.incoming.recv() else {
+                return None;
+            };
+            if message.get("method").is_none() {
+                if message["id"] == json!(id) {
+                    return message.get("result").cloned();
+                }
+                // The answer to a question asked before this one.
+                self.answers.push(message);
+                continue;
             }
             if message["method"] == "session/cancel"
                 && message["params"]["sessionId"] == params["sessionId"]
             {
                 return None;
             }
-            self.queued.push(message);
+            self.handle(message);
         }
-        None
     }
 
     fn prompt(&mut self, id: Value, params: &Value) {
@@ -455,20 +473,12 @@ fn run(input: io::PipeReader, out: io::PipeWriter) {
         incoming,
         next_id: 0,
         sessions: Vec::new(),
-        queued: Vec::new(),
+        answers: Vec::new(),
         titles: Vec::new(),
         suggests: false,
         waiting: Vec::new(),
     };
-    loop {
-        let message = if fake.queued.is_empty() {
-            match fake.incoming.recv() {
-                Ok(message) => message,
-                Err(_) => break,
-            }
-        } else {
-            fake.queued.remove(0)
-        };
+    while let Ok(message) = fake.incoming.recv() {
         fake.handle(message);
     }
 }
