@@ -3,6 +3,7 @@
 
 mod agent_cards;
 mod agent_chats;
+mod agent_findings;
 mod agent_panel;
 mod agent_review;
 mod agent_session;
@@ -119,6 +120,7 @@ pub(crate) use tabs::{
 };
 use tabs::{Group, OpenAs};
 
+pub(crate) use agent_findings::{AskClaudeReview, AskClaudeReviewBranch};
 pub(crate) use agent_panel::{AddToAgent, NewAgentConversation, OpenAgent};
 pub(crate) use blame::{ShowFileHistory, ToggleBlame};
 pub(crate) use bookmarks::{

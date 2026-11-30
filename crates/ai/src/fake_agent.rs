@@ -6,6 +6,8 @@
 //!   permission, writes the file on disk itself (as Claude Code does) and
 //!   says "Done.";
 //! - any other prompt is answered with "You said: <text>";
+//! - a request of review (it speaks of a `keel-review` block) is answered
+//!   with two problems in `prices.ts`, in that block;
 //! - a prompt with `wait` waits until `session/cancel`;
 //! - `pwd` answers with the folder the session works in;
 //! - `plan` asks "Ready to code?" with a plan, as Claude Code leaving Plan
@@ -232,6 +234,8 @@ impl Fake {
         } else if text.trim() == "/usage" {
             // Claude Code's own `/usage`, as the adapter writes it.
             "## Usage\n\n> Claude pro subscription usage\n\n### Limits\n\n**5-hour limit** — **74%** · Resets Nov 25, 2:10 PM GMT+1\n\n`███████████████░░░░░`\n\n**Weekly · all models** — **86%** · Resets Nov 29, 2:00 AM GMT+1\n\n---\n\n### This session\n\n| Cost | API time | Active |\n|:--|:--|:--|\n| $0.00 | 0s | 3s |\n".to_owned()
+        } else if text.contains("```keel-review") {
+            "I read the changes again.\n\n```keel-review\nprices.ts:1 | important | The low price leaves the tax out\nprices.ts:4 | nit | `high` says little\n```".to_owned()
         } else {
             format!("You said: {}", text.trim())
         };

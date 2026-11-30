@@ -772,6 +772,7 @@ impl Workbench {
             .children(self.render_chat_worktree(colors, cx))
             .child(body)
             .children(self.render_agent_plan(colors))
+            .children(self.render_agent_findings(colors, cx))
             .children(self.render_agent_changes(colors, cx))
             .children(
                 panel

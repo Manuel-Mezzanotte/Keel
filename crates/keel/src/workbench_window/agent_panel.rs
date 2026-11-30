@@ -268,6 +268,8 @@ pub(super) struct ChatState {
     /// Changed files marked as looked at, with the mark of their text then:
     /// a change Claude makes after puts them back to look at.
     pub(super) viewed: Vec<(PathBuf, u64)>,
+    /// The problems Claude's last review found, not fixed yet.
+    pub(super) findings: Vec<super::agent_findings::Finding>,
     /// The entry of the message whose turn runs or ran last.
     pub(super) turn: Option<usize>,
     /// The message whose code is to come back, after a second click.
@@ -313,6 +315,7 @@ impl Default for ChatState {
             checkpoints: Vec::new(),
             turn_changes: Vec::new(),
             viewed: Vec::new(),
+            findings: Vec::new(),
             turn: None,
             rewinding: None,
             worktree: None,
@@ -1367,6 +1370,20 @@ impl Workbench {
         self.agent_panel.awake = None;
         self.mark_agent_chat_synced();
         self.refresh_agent_changes();
+        // A review's problems, if Claude listed them, once the turn's last
+        // updates are in: they may come after its end.
+        {
+            let session = session.to_owned();
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(QUEUE_SETTLE).await;
+                this.update(cx, |this, cx| {
+                    let _ = this.with_chat(&session, |this| this.read_review_findings());
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
         self.session_changed(cx);
         // What was written meanwhile goes now, in the same chat. The turn's
         // last updates may still be on their way, apart from its end: it

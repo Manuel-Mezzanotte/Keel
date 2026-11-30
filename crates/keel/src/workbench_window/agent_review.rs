@@ -442,6 +442,20 @@ impl Workbench {
                 (line, format!("💬 {}", comment.text.trim()))
             })
             .collect();
+        // The problems of a review, under their lines too.
+        for finding in &self.agent_panel.findings {
+            if finding.path != change.path {
+                continue;
+            }
+            let note = self.finding_note(finding);
+            diff.notes
+                .entry(finding.line.saturating_sub(1))
+                .and_modify(|said| {
+                    said.push('\n');
+                    said.push_str(&note);
+                })
+                .or_insert(note);
+        }
         diff
     }
 
@@ -708,6 +722,19 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_1()
+                    .child(
+                        Button::new("agent-ask-review")
+                            .ghost()
+                            .small()
+                            .icon(Icon::new(IconName::ListChecks))
+                            .tooltip(self.words(
+                                "Fai rivedere a Claude le sue modifiche",
+                                "Ask Claude to review its changes",
+                            ))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.ask_claude_review(window, cx)
+                            })),
+                    )
                     .child(
                         Button::new("agent-reject-all")
                             .ghost()
@@ -1548,6 +1575,103 @@ mod tests {
         assert_eq!(blocks(&view, cx), 1);
         view.update(cx, |view, cx| view.toggle_diff_spaces(cx));
         assert_eq!(blocks(&view, cx), 2);
+    }
+
+    /// "Ask Claude to review": its problems come under their lines and in
+    /// the card, "Fix" sends one to Claude, ✕ takes the rest away.
+    #[gpui::test]
+    fn claude_reviews_its_changes_and_its_problems_go_under_their_lines(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("prices.ts")).unwrap();
+        std::fs::write(
+            &path,
+            "const low = 90;\nconst a = 1;\nconst b = 2;\nconst high = 150;\n",
+        )
+        .unwrap();
+        let other = project.path().join("README.md");
+        std::fs::write(&other, "# Prices\n").unwrap();
+        let document = Document::open(&other).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.open_agent(window, cx);
+            workbench
+        });
+        wait_until(cx, "the agent", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel.status == super::super::agent_panel::AgentStatus::Ready
+            })
+        });
+        agent_edit(&view, cx, &path, "90", "95");
+        view.update_in(cx, |view, window, cx| view.ask_claude_review(window, cx));
+        wait_until(cx, "the problems", |cx| {
+            view.read_with(cx, |view, _| view.agent_panel.findings.len() == 2)
+        });
+        let last_message = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel
+                    .thread
+                    .entries
+                    .iter()
+                    .rev()
+                    .find_map(|entry| match entry {
+                        ai::thread::Entry::User(text) => Some(text.clone()),
+                        _ => None,
+                    })
+                    .unwrap()
+            })
+        };
+        let asked = last_message(&view, cx);
+        assert!(
+            asked.contains("`prices.ts`") && asked.contains("```keel-review"),
+            "{asked}"
+        );
+        view.read_with(cx, |view, _| {
+            let findings = &view.agent_panel.findings;
+            assert_eq!(findings[0].path.file_name().unwrap(), "prices.ts");
+            assert_eq!(findings[0].line, 1);
+            assert_eq!(
+                findings[0].weight,
+                super::super::agent_findings::Weight::Important
+            );
+            // Under its line, with its weight, in the tab of the change.
+            let change = view.agent_panel.changes[0].clone();
+            let now = std::fs::read_to_string(&path).unwrap();
+            let notes = view.agent_file_diff(&change, &now).notes;
+            assert!(
+                notes[&0].contains("The low price leaves the tax out"),
+                "{notes:?}"
+            );
+            assert!(notes[&3].contains("says little"), "{notes:?}");
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert!(cx.debug_bounds("agent-finding-0").is_some());
+        assert!(cx.debug_bounds("agent-finding-1").is_some());
+
+        // Fix: the first goes to Claude, and leaves the list.
+        view.update_in(cx, |view, window, cx| {
+            view.fix_findings(vec![0], window, cx)
+        });
+        let fix = last_message(&view, cx);
+        assert!(
+            fix.contains("`prices.ts:1`") && fix.contains("The low price leaves the tax out"),
+            "{fix}"
+        );
+        assert_eq!(
+            view.read_with(cx, |view, _| view.agent_panel.findings.len()),
+            1
+        );
+        view.update(cx, |view, cx| view.clear_findings(cx));
+        assert!(view.read_with(cx, |view, _| view.agent_panel.findings.is_empty()));
     }
 
     #[gpui::test]

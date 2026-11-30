@@ -652,6 +652,18 @@ pub const COMMANDS: &[KeelCommand] = &[
         context: None,
     },
     KeelCommand {
+        id: "keel.agent.review",
+        action: || Box::new(crate::workbench_window::AskClaudeReview),
+        default_key: None,
+        context: None,
+    },
+    KeelCommand {
+        id: "keel.agent.reviewBranch",
+        action: || Box::new(crate::workbench_window::AskClaudeReviewBranch),
+        default_key: None,
+        context: None,
+    },
+    KeelCommand {
         id: "keel.git.compareWithBase",
         action: || Box::new(crate::workbench_window::CompareWithBase),
         default_key: None,
