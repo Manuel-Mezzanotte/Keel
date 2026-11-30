@@ -6,6 +6,7 @@ pub mod graph;
 mod history;
 mod hunks;
 mod status;
+mod worktrees;
 
 use std::fmt;
 use std::io::Write as _;
@@ -17,6 +18,7 @@ pub use history::{
 };
 pub use hunks::{Hunk, HunkKind, apply_hunk, block_text, hunks, revert_hunk, unified_patch};
 pub use status::{Change, FileStatus, Status, parse as parse_status};
+pub use worktrees::{Worktree, parse_worktrees};
 
 /// What git said when a command failed, ready to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
