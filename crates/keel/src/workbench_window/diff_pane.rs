@@ -518,6 +518,11 @@ impl Workbench {
                 self.write_file_text(&file, &text, window, cx);
                 self.refresh_git(cx);
             }
+            // Claude's change: Accept keeps the block, Reject puts its
+            // lines back in the file.
+            (super::diff_view::DiffSource::Agent(_), reject) => {
+                self.agent_block_action(Path::new(&path), (&old, &new), &block, reject, window, cx);
+            }
             // Unstage: the staged version goes back to the last commit's.
             (super::diff_view::DiffSource::Staged, _) => {
                 let staged = git::revert_hunk(&old, &new, &block);
@@ -965,7 +970,8 @@ fn filler(look: &Look) -> AnyElement {
         .into_any_element()
 }
 
-/// Stage and Undo for a block, or Unstage, at the right of its first row.
+/// Stage and Undo for a block, or Unstage, or for Claude's changes a
+/// comment, Reject and Accept, at the right of its first row.
 fn block_buttons(file: usize, hunk: usize, index: usize, look: &Look) -> AnyElement {
     let strings = look.strings;
     let action = |id: &'static str, icon: IconName, tooltip: &'static str, undo: bool| {
@@ -1041,6 +1047,18 @@ fn block_buttons(file: usize, hunk: usize, index: usize, look: &Look) -> AnyElem
                             });
                         }
                     }),
+                action(
+                    "diff-block-reject",
+                    IconName::Undo2,
+                    strings.agent_reject_block,
+                    true,
+                ),
+                action(
+                    "diff-block-accept",
+                    IconName::Check,
+                    strings.agent_accept_block,
+                    false,
+                ),
             ]
         }
         BlockActions::None => Vec::new(),

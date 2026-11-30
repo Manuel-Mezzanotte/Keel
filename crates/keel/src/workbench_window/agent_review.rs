@@ -116,6 +116,82 @@ impl Workbench {
         cx.notify();
     }
 
+    /// One block of a change, as the tab shows it between `old` and `new`:
+    /// Accept keeps it, as if the file had always been so, Reject puts its
+    /// lines back in the file. The rest of the file's change stays to be
+    /// looked at; with nothing left, the file leaves the list. A file Claude
+    /// made is one block: it goes or stays whole.
+    pub(super) fn agent_block_action(
+        &mut self,
+        path: &Path,
+        (old, new): (&str, &str),
+        block: &git::Hunk,
+        reject: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(index) = self
+            .agent_panel
+            .snapshots
+            .iter()
+            .position(|(known, _)| known == path)
+        else {
+            return;
+        };
+        let Some(before) = self.agent_panel.snapshots[index].1.clone() else {
+            if reject {
+                self.reject_agent_change(path, window, cx);
+            } else {
+                self.accept_agent_change(path, window, cx);
+            }
+            return;
+        };
+        let now = std::fs::read_to_string(path).unwrap_or_default();
+        if before != old || now != new {
+            // Changed since the tab was drawn: drawn again, nothing done.
+            self.refresh_agent_changes();
+            self.refresh_agent_change_notes(path);
+            cx.notify();
+            return;
+        }
+        if reject {
+            let text = git::revert_hunk(old, new, block);
+            self.write_file_text(path, &text, window, cx);
+            // What was said of its lines goes; the lines under it move.
+            let shift = block.old.len() as isize - block.new.len() as isize;
+            self.agent_panel.review.retain_mut(|comment| {
+                if comment.path != path {
+                    return true;
+                }
+                if comment.lines.start < block.new.end && block.new.start < comment.lines.end {
+                    return false;
+                }
+                if comment.lines.start >= block.new.end {
+                    let moved = |line: usize| line.saturating_add_signed(shift);
+                    comment.lines = moved(comment.lines.start)..moved(comment.lines.end);
+                }
+                true
+            });
+        } else {
+            self.agent_panel.snapshots[index].1 = Some(git::apply_hunk(old, new, block));
+        }
+        self.refresh_agent_changes();
+        if self
+            .agent_panel
+            .changes
+            .iter()
+            .any(|change| change.path == path)
+        {
+            self.refresh_agent_change_notes(path);
+        } else {
+            self.agent_panel
+                .snapshots
+                .retain(|(known, _)| known != path);
+            self.close_agent_change_tab(path, window, cx);
+        }
+        cx.notify();
+    }
+
     pub(super) fn accept_all_agent_changes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let paths: Vec<PathBuf> = self
             .agent_panel
@@ -987,6 +1063,89 @@ mod tests {
                 said.contains("`booking.ts:2`\n```\nconst price = 95;\n```\nKeep 90"),
                 "{said}"
             );
+        });
+    }
+
+    /// A change of two blocks: one rejected, its lines back in the file and
+    /// the comment below it following them; the other accepted, and with
+    /// nothing left the file leaves the list.
+    #[gpui::test]
+    fn claudes_change_is_kept_or_put_back_block_by_block(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("prices.ts")).unwrap();
+        let before =
+            "const low = 90;\nconst a = 1;\nconst b = 2;\nconst c = 3;\nconst high = 150;\n";
+        std::fs::write(&path, before).unwrap();
+        // Another file in the editor: with no watcher in the tests, an open
+        // one would give Claude its text of before.
+        let other = project.path().join("README.md");
+        std::fs::write(&other, "# Prices\n").unwrap();
+        let document = Document::open(&other).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.open_agent(window, cx);
+            workbench
+        });
+        wait_until(cx, "the agent", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel.status == super::super::agent_panel::AgentStatus::Ready
+            })
+        });
+        agent_edit(&view, cx, &path, "90", "95");
+        agent_edit(&view, cx, &path, "150", "180");
+        view.update_in(cx, |view, window, cx| {
+            view.open_agent_change(&path, window, cx);
+            // A comment on the second block's line.
+            view.set_agent_comment(&path, 4..5, "Why 180?".into(), window, cx);
+        });
+        let uri = diff_uri("", &DiffSource::Agent(path.display().to_string()));
+        let blocks = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |view, _| {
+                let Some(Backing::Diff(tab)) = view.documents.get(&uri).map(|doc| &doc.backing)
+                else {
+                    return Vec::new();
+                };
+                tab.doc.as_ref().unwrap().file_lines(0).unwrap().2
+            })
+        };
+        assert_eq!(blocks(&view, cx).len(), 2);
+
+        // The first block back: 90 again, the 180 still to look at.
+        view.update_in(cx, |view, window, cx| {
+            view.diff_block_action(&uri, 0, 0, true, window, cx)
+        });
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "const low = 90;\nconst a = 1;\nconst b = 2;\nconst c = 3;\nconst high = 180;\n"
+        );
+        assert_eq!(blocks(&view, cx).len(), 1);
+        view.read_with(cx, |view, _| {
+            assert_eq!(view.agent_panel.changes[0].added, 1);
+            assert_eq!(view.agent_panel.review[0].lines, 4..5);
+        });
+
+        // The other kept: nothing left, the file leaves the list and its
+        // tab closes; the file stays as Claude wrote it.
+        view.update_in(cx, |view, window, cx| {
+            view.diff_block_action(&uri, 0, 0, false, window, cx)
+        });
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("high = 180")
+        );
+        view.read_with(cx, |view, _| {
+            assert!(view.agent_panel.changes.is_empty());
+            assert!(view.agent_panel.snapshots.is_empty());
+            assert!(!view.documents.contains_key(&uri));
         });
     }
 
