@@ -6,7 +6,7 @@
 //! changes show against where it parted, go to a pull request, come here
 //! with a merge, or the worktree closes.
 
-use gpui::{AnyElement, PromptLevel};
+use gpui::{AnyElement, PromptLevel, StatefulInteractiveElement as _};
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::{Icon, Selectable as _, Sizable as _};
 use gpui_kit_assets::IconName;
@@ -333,19 +333,53 @@ impl Workbench {
         }
         .replace("{name}", &worktree.name)
         .replace("{branch}", &worktree.branch);
+        // All of it, and the folder, when the panel cuts the line.
+        let whole = format!("{line}\n{}", worktree.path.display());
         let action =
             |id: &'static str, label: &'static str| Button::new(id).ghost().xsmall().label(label);
         let open = !worktree.closed;
+        // Where Claude works on its own line, the actions under it.
+        let mut actions: Vec<Button> = Vec::new();
+        if open {
+            actions.push(
+                action(
+                    "worktree-differences",
+                    self.words("Differenze", "Differences"),
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.worktree_differences(window, cx))),
+            );
+            actions.push(
+                action("worktree-pull", self.words("Pull request", "Pull request")).on_click(
+                    cx.listener(|this, _, window, cx| this.worktree_pull_request(window, cx)),
+                ),
+            );
+        }
+        actions.push(
+            action("worktree-bring", self.words("Porta qui", "Bring here")).on_click(
+                cx.listener(|this, _, window, cx| this.bring_worktree_changes(window, cx)),
+            ),
+        );
+        if open {
+            actions.push(
+                action("worktree-open", self.words("Apri", "Open"))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_chat_worktree(cx))),
+            );
+            actions.push(
+                action("worktree-close", self.words("Chiudi", "Close")).on_click(
+                    cx.listener(|this, _, window, cx| this.close_chat_worktree(window, cx)),
+                ),
+            );
+        }
         Some(
             div()
                 .id("agent-worktree-strip")
                 .debug_selector(|| "agent-worktree-strip".to_owned())
                 .flex_none()
                 .px(px(10.))
-                .py(px(5.))
+                .pt(px(6.))
+                .pb(px(4.))
                 .flex()
-                .flex_wrap()
-                .items_center()
+                .flex_col()
                 .gap(px(2.))
                 .border_b_1()
                 .border_color(colors.border.opacity(0.6))
@@ -353,8 +387,7 @@ impl Workbench {
                 .text_color(colors.muted)
                 .child(
                     div()
-                        .flex_1()
-                        .min_w(px(140.))
+                        .min_w_0()
                         .flex()
                         .items_center()
                         .gap(px(6.))
@@ -363,46 +396,29 @@ impl Workbench {
                                 .xsmall()
                                 .text_color(colors.faint),
                         )
-                        .child(div().min_w_0().truncate().child(line)),
+                        .child(
+                            div()
+                                .id("agent-worktree-line")
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .tooltip(move |window, cx| {
+                                    gpui_component::tooltip::Tooltip::new(whole.clone())
+                                        .build(window, cx)
+                                })
+                                .child(line),
+                        ),
                 )
-                .when(open, |strip| {
-                    strip
-                        .child(
-                            action(
-                                "worktree-differences",
-                                self.words("Differenze", "Differences"),
-                            )
-                            .on_click(cx.listener(
-                                |this, _, window, cx| this.worktree_differences(window, cx),
-                            )),
-                        )
-                        .child(
-                            action("worktree-pull", self.words("Pull request", "Pull request"))
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.worktree_pull_request(window, cx)
-                                })),
-                        )
-                })
                 .child(
-                    action("worktree-bring", self.words("Porta qui", "Bring here")).on_click(
-                        cx.listener(|this, _, window, cx| this.bring_worktree_changes(window, cx)),
-                    ),
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(2.))
+                        // The buttons' text lines up with the line above.
+                        .ml(px(12.))
+                        .children(actions),
                 )
-                .when(open, |strip| {
-                    strip
-                        .child(
-                            action("worktree-open", self.words("Apri", "Open")).on_click(
-                                cx.listener(|this, _, _, cx| this.open_chat_worktree(cx)),
-                            ),
-                        )
-                        .child(
-                            action("worktree-close", self.words("Chiudi", "Close")).on_click(
-                                cx.listener(|this, _, window, cx| {
-                                    this.close_chat_worktree(window, cx)
-                                }),
-                            ),
-                        )
-                })
                 .into_any_element(),
         )
     }
