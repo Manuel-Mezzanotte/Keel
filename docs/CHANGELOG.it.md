@@ -13,16 +13,24 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
 
 ### Claude
 
-- **Più chat di Claude insieme** (da fare): nella stessa finestra, ognuna
-  con il suo stato (lavora, aspetta te, finita da leggere). Si passa da una
-  all'altra senza fermare niente, e gli avvisi e il Dock dicono quale chat
-  aspetta te.
-- **Un worktree per chat, se lo vuoi** (da fare): l'interruttore «In un
-  worktree» sotto il campo, spento di serie. Il worktree sta in
-  `.claude/worktrees`, la stessa cartella di Claude Code, e riceve i file
-  elencati in `.worktreeinclude`, come `.env`. Dalla fascia sopra la chat:
-  le differenze, la pull request, le modifiche portate nel ramo, la
-  chiusura. I worktree compaiono anche nella vista Git.
+- **Più chat di Claude insieme** (fatto): nella stessa finestra, in una
+  fila sopra la chat, ognuna con il suo stato: lavora, aspetta te (un
+  permesso o il piano da approvare), ferma, finita da leggere. Una chat che
+  non si vede va avanti, con i suoi permessi, la sua coda, i suoi punti di
+  ritorno e le sue modifiche; passare da una all'altra non ferma niente, e
+  quello che hai scritto nel campo resta alla sua chat. Gli avvisi dicono
+  quale chat e la mostrano, e il Dock conta le chat che aspettano te.
+- **Un worktree per chat, se lo vuoi** (fatto): l'interruttore «In un
+  worktree» sotto il campo di una chat nuova, spento di serie. Col primo
+  messaggio Keel crea il worktree in `.claude/worktrees/<nome>`, la stessa
+  cartella di Claude Code, sul ramo `claude/<nome>` (il prefisso è nelle
+  Impostazioni), e ci copia i file elencati in `.worktreeinclude`, come
+  `.env`, e le impostazioni locali di Claude Code. La fascia sopra la chat
+  offre le differenze rispetto al punto di partenza, la pull request, le
+  modifiche portate qui (un commit e un merge, chiedendo prima),
+  l'apertura in una finestra sua e la chiusura (chiedendo prima; il ramo
+  resta). Anche la vista Git elenca i worktree, e li crea, li apre e li
+  toglie; nella palette c'è «Git: Nuovo worktree…».
 - **Rivedere meglio le modifiche** (da fare): accetta e rifiuta per blocco;
   «visto» per file, come su GitHub; le modifiche di ogni turno sotto la
   risposta; gli spazi da nascondere; «Fai rivedere a Claude», con i

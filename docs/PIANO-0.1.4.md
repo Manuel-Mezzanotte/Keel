@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -428,6 +428,69 @@ Lo stile non pesa: stessa memoria, stessi tempi, un processo solo. Queste misure
 7. Impostazioni › Interfaccia › Il tuo stile: spegni e riaccendi «Usa il mio stile».
 8. Chiudi Keel e riaprilo tenendo premuto ⌥: parte senza stile, e la barra di stato lo dice. Salva `style.css` e torna.
 9. Cambia `style.css` con un'altra app, come TextEdit, e torna su Keel: si applica.
+
+### Sottofase 3 — Più chat insieme e i worktree (30 novembre)
+
+**Fatto**, in commit piccoli su `develop`:
+- **Più chat insieme** (`c0ab56f`):
+  - quello che una chat ha di suo (messaggi, permessi in attesa, messaggi in coda, punti a cui riportare il codice, modifiche da rivedere, testo nel campo) è uno stato per ogni chat. Il pannello disegna quella in vista; le altre continuano a ricevere i loro messaggi dall'adattatore, smistati per `sessionId`;
+  - sopra la chat, quando ce n'è più di una, c'è la fila delle chat aperte, ognuna col suo stato: il cerchio che gira (lavora), il punto arancione (aspetta te: un permesso o il piano da approvare), il quadratino grigio (ferma), il punto blu (finita da leggere). Le schede si dividono la riga e, quando non ci stanno, vanno a capo: ogni chat e il suo stato si vedono sempre;
+  - un clic porta in vista, la X chiude. Passare da una chat all'altra non ferma niente, e quello che hai scritto nel campo resta alla sua chat;
+  - fuori vista il piano da approvare non apre la sua scheda: si apre quando la chat torna in vista;
+  - gli avvisi dicono quale chat, come «Claude ha finito in “Il README in tre righe”», e Mostra la porta in vista.
+- **Il Dock** (`dda018c`) conta le chat che aspettano te; il numero va via quando torni su Keel.
+- **I worktree nel crate `git`** (`bc18eb8`, `11d4a86`, `0ea67bf`):
+  - elenco, creazione su un ramo nuovo, rimozione;
+  - cosa contiene un worktree rispetto a dove è partito, compresi i file nuovi e le modifiche non in un commit;
+  - un commit di tutto;
+  - la copia dei file che git non porta: quelli di `.worktreeinclude`, con la sintassi di `.gitignore`, e `.claude/settings.local.json`.
+- **Un worktree per chat** (`c4e165c`):
+  - l'interruttore «In un worktree» sta sotto il campo di una chat nuova, spento di serie;
+  - col primo messaggio Keel crea il worktree in `.claude/worktrees/<nome>`, con un nome di due parole come `calm-tide`, mai usato da una cartella o da un ramo;
+  - il ramo è `<prefisso>/<nome>`: il prefisso sta in Impostazioni › Git › Worktree, `claude` di serie;
+  - Keel copia i file, poi apre lì la sessione di Claude; intanto il messaggio aspetta;
+  - la fascia sopra la chat dice dove lavora Claude e offre Differenze, Pull request, Porta qui, Apri e Chiudi;
+  - una chat che lavorava in `.claude/worktrees`, riaperta dall'elenco, ritrova la sua fascia.
+- **I worktree nella vista Git** (`dc5241e`):
+  - una sezione «Worktree» sotto le modifiche, che compare quando c'è più della cartella di questa finestra;
+  - ogni worktree ha il suo ramo: «qui» segna questa finestra, la stellina il worktree dove lavora una chat, il barrato quello la cui cartella non c'è più;
+  - «+», il menu «…» e «Git: Nuovo worktree…» nella palette ne creano uno, col nome già proposto;
+  - un clic lo apre in una finestra sua;
+  - il cestino lo toglie chiedendo prima: il ramo resta, e una chat che ci lavora si ferma. Se la cartella non c'è più, lo dimentica.
+- **Lo stato «ferma» e tre correzioni trovate in chiusura:**
+  - il quadratino grigio di una chat fermata, o finita con un errore (`5aef999`);
+  - la fila delle chat, che con quattro chat usciva dal pannello: ora va a capo (`5aef999`); la fascia del worktree, che in un pannello stretto andava a capo a metà, ora ha due righe (`6fa1f88`);
+  - le foto, che con la feature `snapshots` non compilavano più dal primo commit delle chat multiple (`105793d`);
+  - l'agente finto dei test, che mentre aspettava un permesso non rispondeva alle altre sessioni: una chat nuova restava senza sessione. L'adattatore vero le tiene insieme, e ora anche quello finto (`875b134`).
+
+**Diverso dal piano:**
+- **Pull request e Porta qui:** le modifiche non ancora in un commit vanno prima in un commit col titolo della chat. Senza quel commit né la pull request né il merge le porterebbero.
+- **La pull request** usa `gh pr create --fill`, verso il ramo di partenza: titolo e descrizione vengono dai commit, e il ramo va sul remoto da solo. Non passa dal modulo delle pull request di Keel, che chiede titolo e descrizione.
+- **La fila delle chat** non sta in cima al pannello ma sopra la chat, sotto l'intestazione, e compare solo con più di una chat aperta.
+- **«Ferma»** vale per un turno fermato o finito con un errore.
+- **La sezione dei worktree** non si vede finché c'è solo la cartella del progetto. Per creare il primo ci sono il menu «…» della vista Git e la palette.
+- **Una chat non sceglie un worktree già fatto:** ne crea sempre uno nuovo. Per lavorare in uno esistente lo si apre in una finestra sua, e lì si apre una chat.
+
+**Controlli:**
+- 646 test, tutti verdi; clippy pulito, anche con la feature delle foto;
+- i test nuovi:
+  - due chat che lavorano insieme;
+  - un permesso in una chat fuori vista, che la segna «aspetta te», mentre una chat nuova si apre e risponde;
+  - una chat fermata che lo mostra nella fila;
+  - una chat in un worktree vero, in un repository di prova: Claude lavora lì con `.env` copiato, il merge riporta la modifica, la chiusura toglie il worktree e lascia il ramo;
+  - la vista Git che crea, elenca, toglie e dimentica i worktree;
+- le foto di `scripts/snapshots.sh`: `claude-chats-two`, `claude-chats-three`, `claude-chats-states` (lavora, aspetta te, finita da leggere, con l'avviso che nomina la chat), `claude-chats-stopped`, `claude-worktree` (la fascia) e `scm-worktrees` (la sezione della vista Git). Le foto non creano worktree nel progetto: i dati sono finti.
+
+**Le tue prove a mano** (a versione finita):
+1. Chiedi a Claude una cosa lunga, per esempio «fai girare tutti i test», poi premi + e chiedi un'altra cosa: lavorano tutte e due, e nella fila il cerchio gira su entrambe.
+2. Quando una chat fuori vista chiede un permesso diventa arancione: l'avviso dice il suo nome, Mostra la porta in vista e il Dock mostra il numero.
+3. Scrivi qualcosa nel campo, passa a un'altra chat e torna: il testo c'è ancora.
+4. Ferma una chat col quadrato: nella fila diventa un quadratino grigio.
+5. In un progetto git, meglio di prova, apri una chat nuova, accendi «In un worktree» e manda un messaggio. Compare la fascia «Lavora nel worktree “…” · ramo claude/…», e Claude lavora in `.claude/worktrees/…`: chiedigli `pwd`. Se `.worktreeinclude` elenca `.env`, il file è copiato.
+6. Prova la fascia: Differenze apre le modifiche; Porta qui chiede e fa il merge nel ramo della finestra; Apri apre il worktree in una finestra sua; Chiudi chiede e toglie la cartella, mentre il ramo resta.
+7. Su un repository di prova con GitHub, Pull request porta il ramo sul remoto e apre la richiesta: l'avviso ha il link.
+8. Nella vista Git, sezione Worktree: il worktree della chat c'è, con la stellina. «+» ne crea un altro col nome proposto; il cestino lo toglie chiedendo prima.
+9. In Impostazioni › Git cambia «Prefisso dei rami dei worktree»: il worktree dopo usa il prefisso nuovo.
 
 ## Fonti
 

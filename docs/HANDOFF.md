@@ -1,6 +1,6 @@
 # Keel — passaggio di consegne
 
-*Scritto il 18 novembre 2026, aggiornato il 25 novembre con il pannello di Claude rifatto, l'import da VS Code, «Prepara Keel», il comando `keel` e Keel che da fermo non consuma più, usciti con la 0.1.2; il 26 novembre con i documenti allineati e la proposta della 0.1.3 ([`PIANO-0.1.3.md`](PIANO-0.1.3.md)); il 27 novembre con la 0.1.3, uscita quel giorno (build 5), e il confronto rimisurato; il 29 novembre con la proposta della 0.1.4 ([`PIANO-0.1.4.md`](PIANO-0.1.4.md)). Cosa cambia in ogni versione è in [`CHANGELOG.it.md`](CHANGELOG.it.md).*
+*Scritto il 18 novembre 2026, aggiornato il 25 novembre con il pannello di Claude rifatto, l'import da VS Code, «Prepara Keel», il comando `keel` e Keel che da fermo non consuma più, usciti con la 0.1.2; il 26 novembre con i documenti allineati e la proposta della 0.1.3 ([`PIANO-0.1.3.md`](PIANO-0.1.3.md)); il 27 novembre con la 0.1.3, uscita quel giorno (build 5), e il confronto rimisurato; il 29 novembre con la proposta della 0.1.4 ([`PIANO-0.1.4.md`](PIANO-0.1.4.md)); il 30 novembre con le sottofasi fatte e le chat multiple. Cosa cambia in ogni versione è in [`CHANGELOG.it.md`](CHANGELOG.it.md).*
 
 Questo documento serve a chi riprende il lavoro su Keel, persona o assistente, senza aver seguito la storia. Spiega:
 - che cos'è il progetto e perché esiste;
@@ -76,7 +76,7 @@ L'interfaccia sta quasi tutta in `crates/keel/src/workbench_window/`, un file pe
 - `terminal_view.rs`: terminale;
 - `tabs.rs`: gruppi di editor, schede trascinate, divisioni in ogni direzione;
 - `claude_inline.rs`: Claude nell'editor (Cmd+I) e il messaggio del commit;
-- `agent_panel.rs`, `agent_view.rs`, `agent_session.rs`, `agent_cards.rs`, `agent_chats.rs`: il pannello di Claude (la conversazione con l'agente, il disegno con i menu `/` e `@`, account e limiti, le schede di modello, modo e consumo, le chat per progetto); il protocollo è in `crates/ai` (`acp.rs`, `session_meta.rs`, `history.rs`);
+- `agent_panel.rs`, `agent_view.rs`, `agent_session.rs`, `agent_cards.rs`, `agent_chats.rs`: il pannello di Claude (la conversazione con l'agente, il disegno con i menu `/` e `@`, account e limiti, le schede di modello, modo e consumo, le chat per progetto); il protocollo è in `crates/ai` (`acp.rs`, `session_meta.rs`, `history.rs`). Dalla 0.1.4 le chat sono più d'una: quello che ogni chat ha di suo sta in `ChatState`, e `AgentPanel` ci arriva con `Deref` per quella in vista, mentre le altre stanno in `others`. `with_chat` porta in vista per un momento una chat di sfondo, per i suoi messaggi. Il worktree di una chat è in `chat_worktrees.rs`, la sezione dei worktree della vista Git in `scm_worktrees.rs`, i comandi di git in `crates/git/src/worktrees.rs`;
 - `agent_review.rs`: le modifiche di Claude file per file, con Accetta, Rifiuta e i commenti sulle righe;
 - `web_preview.rs`: la pagina web in una scheda, sopra `crates/web`;
 - `contributions.rs` e `project_icons.rs`: le icone di file e cartelle (quelle di Material di serie) e l'immagine di ogni progetto;
@@ -230,7 +230,7 @@ Stato dei controlli all'ultimo commit:
 
 La 0.1.3 è uscita il 27 novembre (build 5, tag `v0.1.3`), con il sito e il film del README aggiornati. Restano le sue prove a mano, in [`PIANO-0.1.3.md`](PIANO-0.1.3.md), «Com'è andata».
 
-Il piano della 0.1.4 è in [`PIANO-0.1.4.md`](PIANO-0.1.4.md), scritto il 29 novembre dopo una ricerca sui concorrenti, su Claude Code e sulle librerie di Keel, e accettato lo stesso giorno: più chat di Claude insieme con i worktree, una revisione delle modifiche più completa, l'adattatore e il motore grafico aggiornati, la pagina del progetto che parla con Claude e, chiesto dall'autore, lo stile personale in CSS. Git e GitHub, e Mermaid e formule nel Markdown, passano alla 0.1.5. Le voci sono anche in cima a `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» e poi «fatto». Il lavoro parte col via dell'autore.
+Il piano della 0.1.4 è in [`PIANO-0.1.4.md`](PIANO-0.1.4.md), scritto il 29 novembre dopo una ricerca sui concorrenti, su Claude Code e sulle librerie di Keel, e accettato lo stesso giorno: più chat di Claude insieme con i worktree, una revisione delle modifiche più completa, l'adattatore e il motore grafico aggiornati, la pagina del progetto che parla con Claude e, chiesto dall'autore, lo stile personale in CSS. Git e GitHub, e Mermaid e formule nel Markdown, passano alla 0.1.5. Le voci sono anche in cima a `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» e poi «fatto». Ogni sottofase parte col via dell'autore. Sono fatte, su `develop`, la 1 (le fondamenta) e la 2 (lo stile personale) il 29 novembre, e la 3 (più chat insieme e i worktree) il 30 novembre. Cosa è stato fatto, cosa è diverso dal piano e le prove a mano sono nel suo «Com'è andata». Le prove a mano le fa l'autore a versione finita, e fino ad allora niente va installato in `/Applications`.
 
 ### Subito: le prove a mano
 

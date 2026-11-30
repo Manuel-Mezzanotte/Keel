@@ -14,16 +14,24 @@ the version comes out the section gets its date and the marks go.*
 
 ### Claude
 
-- **Several Claude chats at once** (to do): in the same window, each with
-  its state (working, waiting for you, finished and unread). Switching does
-  not stop anything, and the notices and the Dock say which chat is waiting
-  for you.
-- **A worktree per chat, if you want one** (to do): an "In a worktree"
-  switch under the message box, off by default. The worktree lives in
-  `.claude/worktrees`, the same folder as Claude Code's, and gets the files
-  listed in `.worktreeinclude`, such as `.env`. From the strip over the
-  chat: the differences, the pull request, the changes brought into the
-  branch, closing it. Worktrees show in Source Control too.
+- **Several Claude chats at once** (done): in the same window, in a row
+  over the chat, each with its state: working, waiting for you (a
+  permission or the plan to approve), stopped, finished and unread. A chat
+  out of view goes on, with its own permissions, queue, checkpoints and
+  changes; switching stops nothing, and what you wrote in the box stays
+  with its chat. The notices say which chat and bring it into view, and
+  the Dock counts the chats waiting for you.
+- **A worktree per chat, if you want one** (done): an "In a worktree"
+  switch under the message box of a new chat, off by default. With the
+  first message Keel makes the worktree in `.claude/worktrees/<name>`, the
+  same folder as Claude Code's, on the branch `claude/<name>` (the prefix
+  is in Settings), and copies in the files listed in `.worktreeinclude`,
+  such as `.env`, and Claude Code's local settings. The strip over the
+  chat offers the differences against where it parted, the pull request,
+  bringing the changes here (a commit and a merge, asked first), opening
+  it in a window of its own and closing it (asked first; the branch
+  stays). Source Control lists the worktrees too, and makes, opens and
+  removes them; "Git: New Worktree…" is in the command palette.
 - **A better review of the changes** (to do): accept and reject by block;
   "viewed" for each file, as on GitHub; the changes of each turn under the
   answer; whitespace hidden on request; "Ask Claude to review", with the
