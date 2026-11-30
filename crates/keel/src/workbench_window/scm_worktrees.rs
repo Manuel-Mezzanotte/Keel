@@ -30,6 +30,8 @@ pub(super) struct WorktreeList {
     /// Which of them is this window's folder.
     pub(super) here: Option<usize>,
     pub(super) closed: bool,
+    /// Set for a picture: the repository is not read until it is unset.
+    pinned: bool,
     task: Option<Task<()>>,
 }
 
@@ -53,6 +55,9 @@ fn index_of(listed: &[git::Worktree], root: &Path) -> Option<usize> {
 impl Workbench {
     /// Reads the working folders again, away from the interface.
     pub(super) fn reload_worktrees(&mut self, cx: &mut Context<Self>) {
+        if self.scm.worktrees.pinned {
+            return;
+        }
         let Some(repo) = self.scm.repo.clone() else {
             self.scm.worktrees = WorktreeList::default();
             return;
@@ -78,8 +83,8 @@ impl Workbench {
         }));
     }
 
-    /// The section with these folders, for a picture: no reading of the
-    /// repository still on its way changes them.
+    /// The section with these folders, for a picture: the repository,
+    /// which changes meanwhile, is not read until `unpin_worktrees`.
     #[cfg(feature = "snapshots")]
     pub(super) fn show_worktrees(
         &mut self,
@@ -91,9 +96,17 @@ impl Workbench {
             listed,
             here,
             closed: false,
+            pinned: true,
             task: None,
         };
         cx.notify();
+    }
+
+    /// The repository's own folders again, after a picture.
+    #[cfg(feature = "snapshots")]
+    pub(super) fn unpin_worktrees(&mut self, cx: &mut Context<Self>) {
+        self.scm.worktrees.pinned = false;
+        self.reload_worktrees(cx);
     }
 
     /// "New Worktree…": its name, a fresh one written already, then the

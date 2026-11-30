@@ -139,7 +139,7 @@ fn shots() -> Vec<Shot> {
         }));
         shots.push(shot(tag("extensions"), |workbench, window, cx| {
             workbench.agent_panel.worktree = None;
-            workbench.reload_worktrees(cx);
+            workbench.unpin_worktrees(cx);
             side(SideView::Extensions)(workbench, window, cx);
         }));
         shots.push(shot(tag("panel"), |workbench, _, cx| {
