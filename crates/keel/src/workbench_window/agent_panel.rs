@@ -275,6 +275,8 @@ pub(super) struct ChatState {
     pub(super) draft: String,
     /// It finished, or asked something, while out of view.
     pub(super) unread: bool,
+    /// Its last turn was stopped, or ended in an error.
+    pub(super) stopped: bool,
     /// When it opened, among the panel's chats: their order in the row.
     pub(super) opened: u64,
 }
@@ -310,6 +312,7 @@ impl Default for ChatState {
             wants_worktree: false,
             draft: String::new(),
             unread: false,
+            stopped: false,
             opened: 0,
         }
     }
@@ -1309,6 +1312,7 @@ impl Workbench {
             return;
         };
         self.agent_panel.running = true;
+        self.agent_panel.stopped = false;
         // The turn belongs to the message that starts it, the last one sent.
         self.agent_panel.turn = self
             .agent_panel
@@ -1378,8 +1382,12 @@ impl Workbench {
                 if stop != "end_turn" {
                     self.agent_panel.notice = Some(self.strings().agent_stop_reason(stop));
                 }
+                self.agent_panel.stopped = stop == "cancelled";
             }
-            Err(error) => self.agent_panel.notice = Some(format!("{error:#}")),
+            Err(error) => {
+                self.agent_panel.notice = Some(format!("{error:#}"));
+                self.agent_panel.stopped = true;
+            }
         }
         let said = self.agent_panel.notice.clone().unwrap_or_default();
         self.agent_needs_you(self.strings().agent_done_title, said, window, cx);
@@ -2758,6 +2766,12 @@ mod tests {
                     .any(|chat| chat.permissions.len() == 1)
             })
         });
+        // The new chat opens and answers while the other one waits for you.
+        wait_until(cx, "the third chat", |cx| session(&view, cx).is_some());
+        send(&view, cx, "ciao");
+        wait_until(cx, "the third answer", |cx| {
+            last_answer(&view, cx).as_deref() == Some("You said: ciao")
+        });
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -2802,14 +2816,31 @@ mod tests {
         wait_until(cx, "the stop", |cx| {
             view.read_with(cx, |view, _| !view.agent_panel.running)
         });
-        view.read_with(cx, |view, _| {
+        let stopped = view.read_with(cx, |view, _| {
             assert_eq!(view.agent_panel.session.as_deref(), Some(first.as_str()));
             assert_eq!(
                 view.agent_panel.notice.as_deref(),
                 Some(view.strings().agent_stop_reason("cancelled").as_str())
             );
             assert_eq!(view.agent_panel.others.len(), 2);
+            assert!(view.agent_panel.stopped);
+            view.agent_panel.opened
         });
+        // In the row it is stopped, until a new turn starts.
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert!(
+            cx.debug_bounds(Box::leak(
+                format!("open-chat-stopped-{stopped}").into_boxed_str()
+            ))
+            .is_some()
+        );
+        send(&view, cx, "ciao");
+        wait_until(cx, "the turn after the stop", |cx| {
+            last_answer(&view, cx).as_deref() == Some("You said: ciao")
+        });
+        assert!(!view.read_with(cx, |view, _| view.agent_panel.stopped));
         // Closed, a chat leaves the row; the last one closed opens a new one.
         view.update_in(cx, |view, window, cx| {
             let opened: Vec<u64> = std::iter::once(view.agent_panel.chat.opened)

@@ -435,8 +435,8 @@ impl Workbench {
 
     /// The row of the open chats over the conversation, when there is more
     /// than one: each with its state, and a click brings it into view.
-    /// Orange waits for you, the circle turns while Claude works, the blue
-    /// dot finished out of view.
+    /// Orange waits for you, the circle turns while Claude works, the grey
+    /// square was stopped, the blue dot finished out of view.
     pub(super) fn render_open_chats(
         &self,
         colors: Colors,
@@ -471,6 +471,17 @@ impl Workbench {
                     Some(dot(cx.theme().warning))
                 } else if chat.running {
                     Some(spinner(colors.accent, self.look.motion))
+                } else if chat.stopped {
+                    // Stopped: a square, as the stop button.
+                    Some(
+                        div()
+                            .flex_none()
+                            .size(px(7.))
+                            .rounded(px(1.5))
+                            .bg(colors.faint)
+                            .debug_selector(move || format!("open-chat-stopped-{opened}"))
+                            .into_any_element(),
+                    )
                 } else if chat.unread {
                     Some(dot(colors.accent))
                 } else {
@@ -481,7 +492,13 @@ impl Workbench {
                     .id(("open-chat", opened as usize))
                     .debug_selector(move || format!("open-chat-{opened}"))
                     .group(group.clone())
-                    .flex_none()
+                    // They share the row, each with a title that reads;
+                    // past that, they go on a line below, so every chat and
+                    // its state always show.
+                    .flex_basis(px(110.))
+                    .flex_grow(1.)
+                    .flex_shrink(1.)
+                    .min_w_0()
                     .h(px(26.))
                     .max_w(px(180.))
                     .pl(px(8.))
@@ -536,8 +553,8 @@ impl Workbench {
                 .py(px(4.))
                 .flex()
                 .items_center()
+                .flex_wrap()
                 .gap(px(4.))
-                .overflow_x_scroll()
                 .border_b_1()
                 .border_color(colors.border.opacity(0.6))
                 .children(tabs)
