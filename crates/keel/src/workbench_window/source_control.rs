@@ -147,6 +147,8 @@ pub(super) struct SourceControl {
     pub(super) collapsed: std::collections::HashSet<Section>,
     /// Grouped by folder, as VS Code's tree, and the folders closed.
     pub(super) by_folder: bool,
+    /// The repository's working folders, for their section.
+    pub(super) worktrees: super::scm_worktrees::WorktreeList,
     folders_closed: std::collections::HashSet<(Section, String)>,
     refresh_task: Task<()>,
     operation: Task<()>,
@@ -199,6 +201,7 @@ impl SourceControl {
             committed_task: Task::ready(()),
             collapsed: Default::default(),
             by_folder: false,
+            worktrees: Default::default(),
             folders_closed: Default::default(),
             refresh_task: Task::ready(()),
             operation: Task::ready(()),
@@ -1063,6 +1066,11 @@ impl Workbench {
             .on_action(
                 cx.listener(|this, _: &CreateBranch, window, cx| this.ask_branch_name(window, cx)),
             )
+            .on_action(cx.listener(
+                |this, _: &super::scm_worktrees::CreateWorktree, window, cx| {
+                    this.ask_worktree_name(window, cx)
+                },
+            ))
     }
 
     // -----------------------------------------------------------------
@@ -1113,6 +1121,7 @@ impl Workbench {
         }
         let focus = self.focus_handle.clone();
         let by_folder = self.scm.by_folder;
+        let new_worktree = self.words("Nuovo worktree…", "New Worktree…");
         let header = view_header(strings.view_source_control, colors, cx)
             .child(
                 Button::new("scm-pulls")
@@ -1160,6 +1169,7 @@ impl Workbench {
                             .separator()
                             .menu(strings.scm_checkout, Box::new(CheckoutBranch))
                             .menu(strings.scm_create_branch, Box::new(CreateBranch))
+                            .menu(new_worktree, Box::new(super::scm_worktrees::CreateWorktree))
                             .menu(strings.command_compare_with_base, Box::new(CompareWithBase))
                             .separator()
                             .menu(strings.scm_stash, Box::new(GitStash))
@@ -1407,6 +1417,7 @@ impl Workbench {
             // The changes take the room the graph leaves; the graph keeps
             // the height it was dragged to.
             .child(changes)
+            .children(self.render_scm_worktrees(colors, window, cx))
             .child(self.render_scm_graph(colors, window, cx))
             .into_any_element()
     }
@@ -1808,6 +1819,7 @@ impl Workbench {
         self.refresh_open_diffs(cx);
         self.git_graph_changed(cx);
         self.reload_sidebar_graph(cx);
+        self.reload_worktrees(cx);
         // A commit or a checkout changes who wrote the lines.
         let blamed: Vec<String> = self.blame.keys().cloned().collect();
         for uri in blamed {

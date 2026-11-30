@@ -1324,6 +1324,12 @@ pub const COMMANDS: &[KeelCommand] = &[
         context: None,
     },
     KeelCommand {
+        id: "git.createWorktree",
+        action: || Box::new(crate::workbench_window::CreateWorktree),
+        default_key: None,
+        context: None,
+    },
+    KeelCommand {
         id: "keel.git.copyPermalink",
         action: || Box::new(CopyPermalink),
         default_key: None,

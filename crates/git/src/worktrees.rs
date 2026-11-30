@@ -100,6 +100,11 @@ impl Repo {
         self.run(&args).map(|_| ())
     }
 
+    /// Forgets the working folders whose folder is gone.
+    pub fn prune_worktrees(&self) -> Result<()> {
+        self.run(&["worktree", "prune"]).map(|_| ())
+    }
+
     /// The branch of this folder, none for a detached HEAD.
     pub fn current_branch(&self) -> Option<String> {
         self.run(&["symbolic-ref", "--quiet", "--short", "HEAD"])
@@ -336,5 +341,14 @@ mod tests {
                 .iter()
                 .any(|branch| branch.name == "claude/calm-tide")
         );
+
+        // A folder gone by hand stays listed until git forgets it.
+        let other = repo.root().join(".claude/worktrees/bold-reef");
+        repo.add_worktree(&other, "claude/bold-reef", "main")
+            .unwrap();
+        fs::remove_dir_all(&other).unwrap();
+        assert!(repo.worktrees().unwrap()[1].prunable);
+        repo.prune_worktrees().unwrap();
+        assert_eq!(repo.worktrees().unwrap().len(), 1);
     }
 }

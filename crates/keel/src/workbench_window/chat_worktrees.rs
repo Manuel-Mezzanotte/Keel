@@ -63,31 +63,63 @@ pub(super) fn fresh_name(seed: usize, taken: impl Fn(&str) -> bool) -> String {
         })
 }
 
+/// Where the worktrees go, in the project's folder.
+fn worktrees_folder(repo: &git::Repo) -> PathBuf {
+    repo.root().join(".claude").join("worktrees")
+}
+
+/// The branch of the worktree `name`: `claude/calm-tide`, or the name
+/// alone with no prefix.
+fn branch_of(prefix: &str, name: &str) -> String {
+    let prefix = prefix.trim().trim_matches('/');
+    if prefix.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{prefix}/{name}")
+    }
+}
+
 /// What a new chat's worktree will be, from the project's repository.
 pub(super) fn plan(repo: &git::Repo, prefix: &str, seed: usize) -> ChatWorktree {
-    let folder = repo.root().join(".claude").join("worktrees");
+    let folder = worktrees_folder(repo);
     let branches: Vec<String> = repo
         .branches()
         .map(|branches| branches.into_iter().map(|branch| branch.name).collect())
         .unwrap_or_default();
-    let prefix = prefix.trim().trim_matches('/').to_owned();
-    let branch_of = |name: &str| {
-        if prefix.is_empty() {
-            name.to_owned()
-        } else {
-            format!("{prefix}/{name}")
-        }
-    };
     let name = fresh_name(seed, |name| {
-        folder.join(name).exists() || branches.contains(&branch_of(name))
+        folder.join(name).exists() || branches.contains(&branch_of(prefix, name))
     });
+    named(repo, prefix, &name)
+}
+
+/// The worktree `name`, from this folder's branch.
+pub(super) fn named(repo: &git::Repo, prefix: &str, name: &str) -> ChatWorktree {
     ChatWorktree {
-        path: folder.join(&name),
-        branch: branch_of(&name),
+        path: worktrees_folder(repo).join(name),
+        branch: branch_of(prefix, name),
         base: repo.current_branch().unwrap_or_else(|| "HEAD".to_owned()),
-        name,
+        name: name.to_owned(),
         closed: false,
     }
+}
+
+/// A name typed for a worktree, as a folder and a branch take it: spaces
+/// become dashes, and a slash or a dot at the start has no place.
+pub(super) fn clean_name(typed: &str) -> String {
+    typed
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("-")
+        .replace(['/', '\\', ':'], "-")
+        .trim_start_matches(['.', '-'])
+        .to_owned()
+}
+
+/// A seed for a fresh name, different at each call.
+pub(super) fn seed() -> usize {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.subsec_nanos() as usize)
 }
 
 /// Makes the planned worktree and copies in the files git does not carry.
@@ -105,6 +137,57 @@ impl Workbench {
             UiLanguage::Italian => italian,
             UiLanguage::English => english,
         }
+    }
+
+    /// The prefix of the new worktrees' branches, from the settings.
+    pub(super) fn worktree_prefix(&self) -> String {
+        self.settings
+            .string(PREFIX_SETTING)
+            .unwrap_or(PREFIX)
+            .to_owned()
+    }
+
+    /// A worktree went away from elsewhere, as from Source Control: the
+    /// chats working there stop, and stay to be read.
+    pub(super) fn worktree_gone(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let working_there: Vec<u64> = std::iter::once(&self.agent_panel.chat)
+            .chain(self.agent_panel.others.iter())
+            .filter(|chat| {
+                chat.worktree
+                    .as_ref()
+                    .is_some_and(|worktree| worktree.path == path && !worktree.closed)
+            })
+            .map(|chat| chat.opened)
+            .collect();
+        for opened in working_there {
+            let _ = self.with_chat_where(
+                |chat| chat.opened == opened,
+                |this| {
+                    if this.agent_panel.running {
+                        this.cancel_agent(cx);
+                    }
+                    if let Some(worktree) = &mut this.agent_panel.worktree {
+                        worktree.closed = true;
+                    }
+                },
+            );
+        }
+        cx.notify();
+    }
+
+    /// The title of the chat of this window working in `path`, if one is.
+    pub(super) fn chat_in_worktree(&self, path: &Path) -> Option<String> {
+        std::iter::once(&self.agent_panel.chat)
+            .chain(self.agent_panel.others.iter())
+            .find(|chat| {
+                chat.worktree
+                    .as_ref()
+                    .is_some_and(|worktree| worktree.path == path && !worktree.closed)
+            })
+            .map(|chat| {
+                self.chat_title(chat)
+                    .unwrap_or_else(|| self.words("Chat di Claude", "Claude chat").to_owned())
+            })
     }
 
     /// The worktree of a folder of `.claude/worktrees`, when a chat opens
@@ -144,15 +227,7 @@ impl Workbench {
             );
             return;
         };
-        let prefix = self
-            .settings
-            .string(PREFIX_SETTING)
-            .unwrap_or(PREFIX)
-            .to_owned();
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |time| time.subsec_nanos() as usize);
-        let planned = plan(&repo, &prefix, seed);
+        let planned = plan(&repo, &self.worktree_prefix(), seed());
         let chat = self.agent_panel.opened;
         // The session in the project's folder gives way to one in the
         // worktree.
@@ -625,6 +700,7 @@ impl Workbench {
                 let _ = window;
                 this.refresh_git(cx);
                 this.refresh_tree(cx);
+                this.reload_worktrees(cx);
                 cx.notify();
             })
             .ok();
@@ -636,6 +712,17 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_name_fits_a_folder_and_a_branch() {
+        assert_eq!(clean_name("  prezzi estate "), "prezzi-estate");
+        assert_eq!(clean_name("fix/login"), "fix-login");
+        assert_eq!(clean_name(".hidden"), "hidden");
+        assert_eq!(clean_name("   "), "");
+        assert_eq!(branch_of("claude", "calm-tide"), "claude/calm-tide");
+        assert_eq!(branch_of(" /team/ ", "calm-tide"), "team/calm-tide");
+        assert_eq!(branch_of("", "calm-tide"), "calm-tide");
+    }
 
     #[test]
     fn a_new_worktree_gets_a_name_no_one_has() {
