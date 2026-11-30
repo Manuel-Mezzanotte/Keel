@@ -12,6 +12,7 @@ mod blame;
 mod blame_card;
 mod bookmarks;
 mod breakpoints;
+mod chat_search;
 mod chat_worktrees;
 mod claude_code;
 mod claude_diff;

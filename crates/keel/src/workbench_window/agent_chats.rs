@@ -98,8 +98,13 @@ impl Workbench {
         let strings = self.strings();
         let panel = &self.agent_panel;
         let filter = panel.chat_filter.read(cx).value().to_lowercase();
-        let matches =
-            |chat: &&Chat| filter.is_empty() || chat.title.to_lowercase().contains(&filter);
+        let found = &panel.chat_search.found;
+        // By its title, or by what was said in it.
+        let matches = |chat: &&Chat| {
+            filter.is_empty()
+                || chat.title.to_lowercase().contains(filter.trim())
+                || found.contains_key(&chat.id)
+        };
         let mut cards = Vec::new();
         let here: Vec<&Chat> = panel.chats.iter().filter(matches).collect();
         if !here.is_empty() {
@@ -453,11 +458,43 @@ impl Workbench {
         let deletable = !chat.app;
         let delete_id = chat.id.clone();
         let rename = (chat.id.clone(), chat.title.clone());
+        // Found in what was said: the words, under the title.
+        let said = self
+            .agent_panel
+            .chat_search
+            .found
+            .get(&chat.id)
+            .filter(|_| {
+                !chat
+                    .title
+                    .to_lowercase()
+                    .contains(&self.agent_panel.chat_search.query)
+            })
+            .cloned();
+        let title = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .truncate()
+                    .text_color(colors.text)
+                    .when(current, |title| title.font_weight(FontWeight::MEDIUM))
+                    .child(chat.title.clone()),
+            )
+            .children(said.clone().map(|said| {
+                div()
+                    .truncate()
+                    .text_size(px(11.5))
+                    .text_color(colors.muted)
+                    .child(said)
+            }));
         div()
             .id(id.clone())
             .group(group.clone())
             .relative()
-            .h(px(32.))
+            .h(px(if said.is_some() { 46. } else { 32. }))
             .pl(px(ROW_INDENT))
             .pr(px(8.))
             .flex()
@@ -473,15 +510,7 @@ impl Workbench {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_agent_chat(chat_id.clone(), elsewhere.clone(), window, cx)
             }))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_color(colors.text)
-                    .when(current, |title| title.font_weight(FontWeight::MEDIUM))
-                    .child(chat.title.clone()),
-            )
+            .child(title)
             // In this project, the Claude app's chats among Claude Code's.
             .when(chat.app && here, |row| {
                 row.child(claude_mark(11.).opacity(0.8))

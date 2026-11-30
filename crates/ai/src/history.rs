@@ -9,7 +9,7 @@
 //! called by its first message.
 
 use std::fs::File;
-use std::io::{Read as _, Seek as _, SeekFrom};
+use std::io::{BufRead as _, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -83,6 +83,123 @@ pub fn chats(claude: &Path, cwd: &Path, most: usize) -> Vec<Chat> {
         })
         .take(most)
         .collect()
+}
+
+/// The file of a chat of the project in `cwd`.
+pub fn chat_file(claude: &Path, cwd: &Path, id: &str) -> PathBuf {
+    project_folder(claude, cwd).join(format!("{id}.jsonl"))
+}
+
+/// The words of a chat, to search it: what you wrote and what Claude
+/// answered, a message a line, without the tools, the reasoning and
+/// Claude Code's own lines, which make most of a long chat's file.
+pub fn chat_text(path: &Path) -> String {
+    let Ok(file) = File::open(path) else {
+        return String::new();
+    };
+    let mut text = String::new();
+    for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
+        // Only the messages, and not the tools' answers, are worth reading.
+        if !(line.contains("\"user\"") || line.contains("\"assistant\""))
+            || line.contains("\"tool_result\"") && !line.contains("\"type\":\"text\"")
+        {
+            continue;
+        }
+        let Ok(entry) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        let kind = entry["type"].as_str().unwrap_or_default();
+        if !matches!(kind, "user" | "assistant") || entry["isMeta"] == true {
+            continue;
+        }
+        let content = &entry["message"]["content"];
+        let mut said: Vec<&str> = Vec::new();
+        match content {
+            Value::String(written) if kind == "user" => said.push(written),
+            Value::Array(blocks) => said.extend(
+                blocks
+                    .iter()
+                    .filter(|block| block["type"] == "text")
+                    .filter_map(|block| block["text"].as_str()),
+            ),
+            _ => {}
+        }
+        for piece in said {
+            let piece = piece.trim();
+            // Claude Code's own messages, as a command's output.
+            if piece.is_empty() || piece.starts_with('<') {
+                continue;
+            }
+            text.push_str(&piece.replace('\n', " "));
+            text.push('\n');
+        }
+    }
+    text
+}
+
+/// The words of a chat, kept in `cache` (a folder) until its file changes:
+/// read again only for a chat that went on.
+pub fn cached_chat_text(path: &Path, cache: Option<&Path>) -> String {
+    let stamp = path
+        .metadata()
+        .ok()
+        .and_then(|meta| {
+            let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+            Some(format!("{} {}", modified.as_nanos(), meta.len()))
+        })
+        .unwrap_or_default();
+    let kept = cache
+        .and_then(|cache| Some(cache.join(format!("{}.txt", path.file_stem()?.to_string_lossy()))));
+    if let Some(kept) = &kept
+        && let Ok(saved) = std::fs::read_to_string(kept)
+        && let Some((first, text)) = saved.split_once('\n')
+        && first == stamp
+    {
+        return text.to_owned();
+    }
+    let text = chat_text(path);
+    if let Some(kept) = kept {
+        if let Some(folder) = kept.parent() {
+            let _ = std::fs::create_dir_all(folder);
+        }
+        let _ = std::fs::write(&kept, format!("{stamp}\n{text}"));
+    }
+    text
+}
+
+/// A piece of `text` around the first place it holds `query` (in small
+/// letters), on one line, cut with … where it goes on.
+pub fn found_in(text: &str, query: &str) -> Option<String> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return None;
+    }
+    let lower = text.to_lowercase();
+    let at = lower.find(&query)?;
+    // Small letters can be longer than their capitals: places are read on
+    // the small text, with its own characters.
+    let start = lower[..at]
+        .char_indices()
+        .rev()
+        .nth(40)
+        .map_or(0, |(index, _)| index);
+    let end = lower[at..]
+        .char_indices()
+        .nth(query.chars().count() + 70)
+        .map_or(lower.len(), |(index, _)| at + index);
+    let line_start = lower[..at].rfind('\n').map_or(0, |index| index + 1);
+    let line_end = lower[at..]
+        .find('\n')
+        .map_or(lower.len(), |index| at + index);
+    let (start, end) = (start.max(line_start), end.min(line_end));
+    let mut piece = lower[start..end].trim().to_owned();
+    // The words as written, when the small letters kept the same places.
+    if lower.len() == text.len() && text.is_char_boundary(start) && text.is_char_boundary(end) {
+        piece = text[start..end].trim().to_owned();
+    }
+    let before = if start > line_start { "…" } else { "" };
+    let after = if end < line_end { "…" } else { "" };
+    Some(format!("{before}{piece}{after}"))
 }
 
 /// Where the Claude app keeps the chats of its Code tab: one small file per
@@ -403,6 +520,93 @@ mod tests {
             .unwrap()
             .set_modified(time)
             .unwrap();
+    }
+
+    /// A chat's words: what was written and answered, not the tools, the
+    /// reasoning or Claude Code's own lines; kept until the chat changes.
+    #[test]
+    fn a_chats_words_are_read_and_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let lines = [
+            r#"{"type":"user","message":{"role":"user","content":"Correggi il prezzo\ndi alta stagione"}}"#,
+            r#"{"type":"user","isMeta":true,"message":{"role":"user","content":"Caveat: meta"}}"#,
+            r#"{"type":"user","message":{"role":"user","content":"<command-name>/usage</command-name>"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"secret thoughts"},{"type":"text","text":"Ho cambiato 90 in 95."},{"type":"tool_use","name":"Edit","input":{"x":"tool words"}}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"tool output words"}]}}"#,
+            r#"{"type":"mode","mode":"plan"}"#,
+            "not json",
+        ];
+        write(folder.path(), "chat-1", &lines, 0);
+        let path = folder.path().join("chat-1.jsonl");
+        let text = chat_text(&path);
+        assert_eq!(
+            text,
+            "Correggi il prezzo di alta stagione\nHo cambiato 90 in 95.\n"
+        );
+        // Kept, and read again only when the chat changes.
+        let cache = folder.path().join("cache");
+        assert_eq!(cached_chat_text(&path, Some(&cache)), text);
+        assert!(cache.join("chat-1.txt").is_file());
+        // The kept words are read, not the chat (the stamp may hold a 95).
+        let kept = std::fs::read_to_string(cache.join("chat-1.txt")).unwrap();
+        let (stamp, words) = kept.split_once('\n').unwrap();
+        std::fs::write(
+            cache.join("chat-1.txt"),
+            format!("{stamp}\n{}", words.replace("95", "99")),
+        )
+        .unwrap();
+        assert!(cached_chat_text(&path, Some(&cache)).contains("99"));
+        write(folder.path(), "chat-1", &lines[..1], 0);
+        assert_eq!(
+            cached_chat_text(&path, Some(&cache)),
+            "Correggi il prezzo di alta stagione\n"
+        );
+    }
+
+    /// How long the words of every chat of a folder take to read:
+    /// `KEEL_CHATS=<folder> cargo test --release -p ai chat_text_speed -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn chat_text_speed() {
+        let Some(folder) = std::env::var_os("KEEL_CHATS") else {
+            return;
+        };
+        let started = std::time::Instant::now();
+        let (mut files, mut bytes, mut words) = (0, 0u64, 0usize);
+        for entry in std::fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext == "jsonl") {
+                files += 1;
+                bytes += path.metadata().unwrap().len();
+                words += chat_text(&path).len();
+            }
+        }
+        println!(
+            "{files} chats, {} MB read, {} KB of words, in {:?}",
+            bytes / 1_000_000,
+            words / 1000,
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_piece_of_text_shows_where_it_was_found() {
+        let text = "Prima riga\nCorreggi il PREZZO di alta stagione, quello di agosto\nUltima";
+        assert_eq!(
+            found_in(text, "prezzo").as_deref(),
+            Some("Correggi il PREZZO di alta stagione, quello di agosto")
+        );
+        assert_eq!(found_in(text, "settembre"), None);
+        assert_eq!(found_in(text, "  "), None);
+        let long = format!("{} needle {}", "a".repeat(100), "b".repeat(200));
+        let piece = found_in(&long, "NEEDLE").unwrap();
+        assert!(piece.starts_with('…') && piece.ends_with('…'), "{piece}");
+        assert!(piece.contains("needle"));
+        // Letters of other alphabets keep their places.
+        assert_eq!(
+            found_in("Già fatto: ÀÉ", "fatto").as_deref(),
+            Some("Già fatto: ÀÉ")
+        );
     }
 
     #[test]
