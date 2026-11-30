@@ -149,17 +149,7 @@ pub(super) struct AgentPanel {
     pub(super) view: AgentView,
     pub(super) status: AgentStatus,
     pub(super) agent: Option<Rc<Agent>>,
-    pub(super) session: Option<String>,
-    pub(super) thread: Thread,
-    pub(super) running: bool,
-    pub(super) permissions: Vec<Permission>,
     pub(super) input: Entity<TextareaState>,
-    pub(super) attachments: Vec<Attachment>,
-    /// The rendered text of each agent message, by entry, and how much of
-    /// it is in.
-    pub(super) markdown: HashMap<usize, (Entity<TextViewState>, usize)>,
-    /// The session's options: mode, model, effort, fast mode...
-    pub(super) options: Vec<ai::session_meta::ConfigOption>,
     /// The `/` commands, the user's skills among them.
     pub(super) commands: Vec<ai::session_meta::SlashCommand>,
     /// How the agent can log in, and who it works as.
@@ -179,9 +169,6 @@ pub(super) struct AgentPanel {
     /// The Claude app's chats of other projects, by project: they open
     /// here, and Claude goes on working in their folder.
     pub(super) other_chats: Vec<(PathBuf, Vec<Chat>)>,
-    /// The folder of the open chat when it is another project's: Claude
-    /// works there, where the chat began. None for this project's chats.
-    pub(super) chat_folder: Option<PathBuf>,
     /// The projects whose chats are folded in the lists, by folder.
     pub(super) folded_projects: HashSet<PathBuf>,
     /// The list of chats is shown in place of the chat.
@@ -190,17 +177,8 @@ pub(super) struct AgentPanel {
     pub(super) chat_filter: Entity<InputState>,
     /// A chat to open as soon as the agent is ready.
     pending_load: Option<String>,
-    pub(super) open_thoughts: HashSet<usize>,
-    /// Tools opened, or edits closed, by hand.
-    pub(super) open_tools: HashSet<usize>,
-    pub(super) scroll: ScrollHandle,
     /// The `/` and `@` menus of the message box.
     pub(super) menus: ComposerMenus,
-    /// When the open chat's file last changed as Keel knows it: a later
-    /// change came from Claude Code elsewhere, and the chat is read again.
-    pub(super) synced: Option<std::time::SystemTime>,
-    /// How full the open chat's context is, and what it cost.
-    pub(super) context: Option<ai::session_meta::ContextUsage>,
     /// The plan's limits, from `/usage` and from each turn, and when
     /// `/usage` last answered.
     pub(super) plan_usage: Option<ai::session_meta::PlanUsage>,
@@ -223,6 +201,48 @@ pub(super) struct AgentPanel {
     pub(super) pending_renames: Vec<(String, String)>,
     /// Chats deleted here: a list asked for before stays without them.
     pub(super) deleted_chats: HashSet<String>,
+    /// The chat the window had open when it closed, and its folder for a
+    /// chat of another project: it opens again once the panel shows.
+    pub(super) restored: Option<(String, Option<PathBuf>)>,
+    /// Tests talk to the fake agent instead of the adapter.
+    pub(super) fake: bool,
+    /// The chat in view. The panel reads as it: `agent_panel.thread` is
+    /// the thread of the chat in view.
+    pub(super) chat: ChatState,
+    /// The other chats open, which go on working out of view.
+    pub(super) others: Vec<ChatState>,
+    /// A chat out of view is in front for a moment, for its own updates:
+    /// nothing it does then may move the view.
+    pub(super) background: bool,
+    /// The number the next chat opened gets, to keep their order.
+    next_chat: u64,
+}
+
+/// What each open chat has of its own: its messages, its permissions, what
+/// waits to go, its points to bring the code back to, its changes to review.
+pub(super) struct ChatState {
+    pub(super) session: Option<String>,
+    pub(super) thread: Thread,
+    pub(super) running: bool,
+    pub(super) permissions: Vec<Permission>,
+    pub(super) attachments: Vec<Attachment>,
+    /// The rendered text of each agent message, by entry, and how much of
+    /// it is in.
+    pub(super) markdown: HashMap<usize, (Entity<TextViewState>, usize)>,
+    /// The session's options: mode, model, effort, fast mode...
+    pub(super) options: Vec<ai::session_meta::ConfigOption>,
+    /// The folder of the open chat when it is another project's: Claude
+    /// works there, where the chat began. None for this project's chats.
+    pub(super) chat_folder: Option<PathBuf>,
+    pub(super) open_thoughts: HashSet<usize>,
+    /// Tools opened, or edits closed, by hand.
+    pub(super) open_tools: HashSet<usize>,
+    pub(super) scroll: ScrollHandle,
+    /// When the open chat's file last changed as Keel knows it: a later
+    /// change came from Claude Code elsewhere, and the chat is read again.
+    pub(super) synced: Option<std::time::SystemTime>,
+    /// How full the open chat's context is, and what it cost.
+    pub(super) context: Option<ai::session_meta::ContextUsage>,
     /// A message written before the session was ready.
     waiting: Option<Vec<Value>>,
     /// Keeps the Mac awake while a turn runs.
@@ -230,13 +250,8 @@ pub(super) struct AgentPanel {
     /// Messages written while Claude was at work, and what they show: they
     /// go as one as soon as the turn ends.
     pub(super) queued: Option<(Vec<Value>, String)>,
-    /// The chat the window had open when it closed, and its folder for a
-    /// chat of another project: it opens again once the panel shows.
-    pub(super) restored: Option<(String, Option<PathBuf>)>,
     /// A notice under the conversation, such as an error.
     pub(super) notice: Option<String>,
-    /// Tests talk to the fake agent instead of the adapter.
-    pub(super) fake: bool,
     /// The tab of the plan Claude proposed, and the plan as it came.
     pub(super) plan_doc: Option<(String, String)>,
     /// The text files had before the agent first changed them in this
@@ -252,6 +267,60 @@ pub(super) struct AgentPanel {
     pub(super) turn: Option<usize>,
     /// The message whose code is to come back, after a second click.
     pub(super) rewinding: Option<usize>,
+    /// What was written in the message box, kept while another chat shows.
+    pub(super) draft: String,
+    /// It finished, or asked something, while out of view.
+    pub(super) unread: bool,
+    /// When it opened, among the panel's chats: their order in the row.
+    pub(super) opened: u64,
+}
+
+impl Default for ChatState {
+    fn default() -> Self {
+        Self {
+            session: None,
+            thread: Thread::default(),
+            running: false,
+            permissions: Vec::new(),
+            attachments: Vec::new(),
+            markdown: HashMap::new(),
+            options: Vec::new(),
+            chat_folder: None,
+            open_thoughts: HashSet::new(),
+            open_tools: HashSet::new(),
+            scroll: ScrollHandle::new(),
+            synced: None,
+            context: None,
+            waiting: None,
+            awake: None,
+            queued: None,
+            notice: None,
+            plan_doc: None,
+            snapshots: Vec::new(),
+            changes: Vec::new(),
+            review: Vec::new(),
+            checkpoints: Vec::new(),
+            turn: None,
+            rewinding: None,
+            draft: String::new(),
+            unread: false,
+            opened: 0,
+        }
+    }
+}
+
+impl std::ops::Deref for AgentPanel {
+    type Target = ChatState;
+
+    fn deref(&self) -> &ChatState {
+        &self.chat
+    }
+}
+
+impl std::ops::DerefMut for AgentPanel {
+    fn deref_mut(&mut self) -> &mut ChatState {
+        &mut self.chat
+    }
 }
 
 impl AgentPanel {
@@ -296,14 +365,7 @@ impl AgentPanel {
             view: AgentView::default(),
             status: AgentStatus::Off,
             agent: None,
-            session: None,
-            thread: Thread::default(),
-            running: false,
-            permissions: Vec::new(),
             input,
-            attachments: Vec::new(),
-            markdown: HashMap::new(),
-            options: Vec::new(),
             commands: Vec::new(),
             auth_methods: Vec::new(),
             account: None,
@@ -313,17 +375,11 @@ impl AgentPanel {
             key_input: None,
             chats: Vec::new(),
             other_chats: Vec::new(),
-            chat_folder: None,
             folded_projects: HashSet::new(),
             show_chats: false,
             chat_filter,
             pending_load: None,
-            open_thoughts: HashSet::new(),
-            open_tools: HashSet::new(),
-            scroll: ScrollHandle::new(),
             menus: ComposerMenus::default(),
-            synced: None,
-            context: None,
             plan_usage: None,
             usage_read: None,
             usage_session: None,
@@ -335,23 +391,19 @@ impl AgentPanel {
             pending_deletes: Vec::new(),
             pending_renames: Vec::new(),
             deleted_chats: HashSet::new(),
-            waiting: None,
-            awake: None,
-            queued: None,
             restored: None,
-            notice: None,
             fake: false,
-            snapshots: Vec::new(),
-            plan_doc: None,
-            changes: Vec::new(),
-            review: Vec::new(),
-            checkpoints: Vec::new(),
-            turn: None,
-            rewinding: None,
+
+            chat: ChatState::default(),
+            others: Vec::new(),
+            background: false,
+            next_chat: 1,
         };
         (panel, vec![events, filtered])
     }
+}
 
+impl ChatState {
     /// Brings the rendered messages up to date with the thread.
     pub(super) fn sync_markdown(&mut self, cx: &mut Context<Workbench>) {
         for (index, entry) in self.thread.entries.iter().enumerate() {
@@ -403,6 +455,182 @@ impl Workbench {
             .chat_folder
             .clone()
             .unwrap_or_else(|| self.agent_folder())
+    }
+
+    // -----------------------------------------------------------------
+    // The open chats
+
+    /// Runs `f` with the open chat that `matches` in front: the chat in view
+    /// as it is; another one for a moment, so its updates, its permissions
+    /// and the end of its turns go to it, without moving the view. None when
+    /// no open chat matches.
+    pub(super) fn with_chat_where<R>(
+        &mut self,
+        matches: impl Fn(&ChatState) -> bool,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> Option<R> {
+        if matches(&self.agent_panel.chat) {
+            return Some(f(self));
+        }
+        let index = self.agent_panel.others.iter().position(matches)?;
+        std::mem::swap(
+            &mut self.agent_panel.chat,
+            &mut self.agent_panel.others[index],
+        );
+        let was = std::mem::replace(&mut self.agent_panel.background, true);
+        let result = f(self);
+        self.agent_panel.background = was;
+        if index < self.agent_panel.others.len() {
+            std::mem::swap(
+                &mut self.agent_panel.chat,
+                &mut self.agent_panel.others[index],
+            );
+        }
+        Some(result)
+    }
+
+    /// `with_chat_where` for the chat of a session.
+    pub(super) fn with_chat<R>(
+        &mut self,
+        session: &str,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> Option<R> {
+        self.with_chat_where(|chat| chat.session.as_deref() == Some(session), f)
+    }
+
+    /// Whether a chat of the panel is the session's.
+    pub(super) fn chat_is_open(&self, session: &str) -> bool {
+        std::iter::once(&self.agent_panel.chat)
+            .chain(&self.agent_panel.others)
+            .any(|chat| chat.session.as_deref() == Some(session))
+    }
+
+    /// Makes room for another chat in view: the one in view goes on out of
+    /// view, unless nothing was said in it yet, then it just goes. The new
+    /// chat in view is empty, and the number it opened with.
+    pub(super) fn park_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) -> u64 {
+        let chat = &self.agent_panel.chat;
+        let empty = chat.thread.entries.is_empty()
+            && !chat.running
+            && chat.permissions.is_empty()
+            && chat.queued.is_none()
+            && chat.waiting.is_none();
+        let draft = self.agent_panel.input.read(cx).value().to_string();
+        let opened = self.agent_panel.next_chat;
+        self.agent_panel.next_chat += 1;
+        let fresh = ChatState {
+            opened,
+            ..ChatState::default()
+        };
+        let old = std::mem::replace(&mut self.agent_panel.chat, fresh);
+        if !empty {
+            self.agent_panel.others.push(ChatState { draft, ..old });
+        }
+        self.agent_panel.input.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.set_rows(2, cx);
+        });
+        opened
+    }
+
+    /// Brings the open chat at `index` among the others into view; the one
+    /// in view goes on out of view, with what was written in the box.
+    pub(super) fn show_chat(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if index >= self.agent_panel.others.len() {
+            return;
+        }
+        let draft = self.agent_panel.input.read(cx).value().to_string();
+        self.agent_panel.chat.draft = draft;
+        std::mem::swap(
+            &mut self.agent_panel.chat,
+            &mut self.agent_panel.others[index],
+        );
+        let draft = std::mem::take(&mut self.agent_panel.chat.draft);
+        let rows = draft.split('\n').count().clamp(2, INPUT_ROWS);
+        self.agent_panel.input.update(cx, |input, cx| {
+            input.set_value(draft, window, cx);
+            input.set_rows(rows, cx);
+        });
+        self.agent_panel.chat.unread = false;
+        self.agent_panel.show_chats = false;
+        self.agent_panel.view = AgentView::Agent;
+        // A plan that waits for an answer opens in its tab, as when it came.
+        if self.agent_panel.plan_doc.is_none()
+            && let Some(plan) = self
+                .agent_panel
+                .permissions
+                .iter()
+                .find_map(|permission| permission.plan.clone())
+        {
+            self.open_agent_plan(plan, window, cx);
+        }
+        self.refresh_agent_changes();
+        self.session_changed(cx);
+        cx.notify();
+    }
+
+    /// Brings the open chat of `session` into view.
+    pub(super) fn show_chat_of(
+        &mut self,
+        session: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(index) = self
+            .agent_panel
+            .others
+            .iter()
+            .position(|chat| chat.session.as_deref() == Some(session))
+        {
+            self.show_chat(index, window, cx);
+        }
+    }
+
+    /// Closes an open chat, by the number it opened with: its turn stops,
+    /// and it stays among Claude Code's chats. The chat in view gives way to
+    /// the newest other one, or to a new chat.
+    pub(super) fn close_chat(&mut self, opened: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let _ = self.with_chat_where(
+            |chat| chat.opened == opened,
+            |this| {
+                if this.agent_panel.running || !this.agent_panel.permissions.is_empty() {
+                    this.cancel_agent(cx);
+                }
+                this.agent_panel.running = false;
+                this.agent_panel.awake = None;
+            },
+        );
+        if self.agent_panel.chat.opened == opened {
+            match self
+                .agent_panel
+                .others
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, chat)| chat.opened)
+                .map(|(index, _)| index)
+            {
+                Some(newest) => {
+                    self.show_chat(newest, window, cx);
+                    self.agent_panel.others.retain(|chat| chat.opened != opened);
+                }
+                None => {
+                    self.agent_panel.chat = ChatState {
+                        opened: self.agent_panel.next_chat,
+                        ..ChatState::default()
+                    };
+                    self.agent_panel.next_chat += 1;
+                    self.agent_panel.input.update(cx, |input, cx| {
+                        input.set_value("", window, cx);
+                        input.set_rows(2, cx);
+                    });
+                    self.new_agent_conversation(window, cx);
+                }
+            }
+        } else {
+            self.agent_panel.others.retain(|chat| chat.opened != opened);
+        }
+        self.session_changed(cx);
+        cx.notify();
     }
 
     /// Shows the agent and starts it if needed.
@@ -611,38 +839,28 @@ impl Workbench {
                     }
                     return;
                 }
+                // Each update to its chat, in view or not.
                 if method == "session/update"
-                    && params["sessionId"].as_str() == self.agent_panel.session.as_deref()
+                    && let Some(session) = params["sessionId"].as_str()
                 {
                     let update = &params["update"];
-                    self.before_agent_update(update, cx);
-                    self.agent_panel.thread.apply(update);
-                    // The next message suggested comes after the answer: no
-                    // scrolling for it.
-                    if update["sessionUpdate"] == "prompt_suggestions_update" {
-                        cx.notify();
-                        return;
-                    }
-                    if update["sessionUpdate"] == "config_option_update" {
-                        self.apply_agent_options(update);
-                    }
-                    if update["sessionUpdate"] == "usage_update" {
-                        self.agent_usage_update(update);
-                    }
-                    if let Some(mode) = self.agent_panel.thread.mode.clone()
-                        && update["sessionUpdate"] == "current_mode_update"
-                    {
-                        self.agent_option_changed("mode", mode);
-                    }
-                    self.agent_panel.sync_markdown(cx);
-                    if update["sessionUpdate"] == "tool_call_update" {
-                        self.refresh_agent_changes();
-                    }
-                    self.agent_panel.scroll.scroll_to_bottom();
+                    let _ = self.with_chat(session, |this| this.on_chat_update(update, cx));
                 }
             }
             AgentEvent::Request { id, method, params } => {
-                self.answer_agent(id, &method, &params, window, cx)
+                // A permission, or a file read or written, for its chat.
+                match params["sessionId"]
+                    .as_str()
+                    .filter(|session| self.chat_is_open(session))
+                {
+                    Some(session) => {
+                        let session = session.to_owned();
+                        let _ = self.with_chat(&session, |this| {
+                            this.answer_agent(id, &method, &params, window, cx)
+                        });
+                    }
+                    None => self.answer_agent(id, &method, &params, window, cx),
+                }
             }
             AgentEvent::Exited { stderr } => {
                 let tail: String = stderr
@@ -666,6 +884,33 @@ impl Workbench {
             }
         }
         cx.notify();
+    }
+
+    /// An update of the chat in front: its thread, its options, its changes.
+    fn on_chat_update(&mut self, update: &Value, cx: &mut Context<Self>) {
+        self.before_agent_update(update, cx);
+        self.agent_panel.thread.apply(update);
+        // The next message suggested comes after the answer: no scrolling
+        // for it.
+        if update["sessionUpdate"] == "prompt_suggestions_update" {
+            return;
+        }
+        if update["sessionUpdate"] == "config_option_update" {
+            self.apply_agent_options(update);
+        }
+        if update["sessionUpdate"] == "usage_update" {
+            self.agent_usage_update(update);
+        }
+        if let Some(mode) = self.agent_panel.thread.mode.clone()
+            && update["sessionUpdate"] == "current_mode_update"
+        {
+            self.agent_option_changed("mode", mode);
+        }
+        self.agent_panel.sync_markdown(cx);
+        if update["sessionUpdate"] == "tool_call_update" {
+            self.refresh_agent_changes();
+        }
+        self.agent_panel.scroll.scroll_to_bottom();
     }
 
     /// What the agent asks of Keel: files and permissions.
@@ -782,7 +1027,10 @@ impl Workbench {
                             .flatten()
                     })
                     .filter(|plan| !plan.trim().is_empty());
-                if let Some(plan) = &plan {
+                // Out of view, the plan opens when its chat shows.
+                if let Some(plan) = &plan
+                    && !self.agent_panel.background
+                {
                     self.open_agent_plan(plan.clone(), window, cx);
                 }
                 self.agent_panel.permissions.push(Permission {
@@ -811,14 +1059,30 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if window.is_window_active() {
+        // A chat out of view tells it even with Keel in front.
+        let background = self.agent_panel.background;
+        if window.is_window_active() && !background {
             return;
         }
-        crate::mac::needs_attention();
-        let notice = super::notices::Notice::info(title)
+        if background {
+            self.agent_panel.unread = true;
+        }
+        if !window.is_window_active() {
+            crate::mac::needs_attention();
+        }
+        let several = !self.agent_panel.others.is_empty();
+        let heading = match self.chat_title(&self.agent_panel.chat) {
+            Some(chat) if several || background => self.strings().agent_in_chat(title, &chat),
+            _ => title.to_owned(),
+        };
+        let session = self.agent_panel.session.clone();
+        let notice = super::notices::Notice::info(heading)
             .message(message)
-            .action(self.strings().terminal_show, |this, window, cx| {
-                this.open_agent(window, cx)
+            .action(self.strings().terminal_show, move |this, window, cx| {
+                this.open_agent(window, cx);
+                if let Some(session) = &session {
+                    this.show_chat_of(session, window, cx);
+                }
             })
             .can_hide(format!("claude:{title}"));
         self.notify_user(notice, window, cx);
@@ -1037,42 +1301,59 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let result = turn.await;
             this.update_in(cx, |this, window, cx| {
-                this.agent_panel.running = false;
-                this.agent_panel.awake = None;
-                this.mark_agent_chat_synced();
-                this.refresh_agent_changes();
-                this.session_changed(cx);
-                // What was written meanwhile goes now, in the same chat. The
-                // turn's last updates may still be on their way, apart from
-                // its end: it goes once they are in, so it shows after them.
-                if this.agent_panel.queued.is_some() {
-                    this.agent_panel.notice = None;
-                    cx.spawn_in(window, async move |this, cx| {
-                        cx.background_executor().timer(QUEUE_SETTLE).await;
-                        this.update_in(cx, |this, window, cx| this.send_queued(window, cx))
-                            .ok();
-                    })
-                    .detach();
-                    cx.notify();
-                    return;
-                }
-                match result {
-                    Ok(answer) => {
-                        let stop = answer["stopReason"].as_str().unwrap_or("end_turn");
-                        if stop != "end_turn" {
-                            this.agent_panel.notice = Some(this.strings().agent_stop_reason(stop));
-                        }
-                    }
-                    Err(error) => this.agent_panel.notice = Some(format!("{error:#}")),
-                }
-                let said = this.agent_panel.notice.clone().unwrap_or_default();
-                this.agent_needs_you(this.strings().agent_done_title, said, window, cx);
+                // The turn ends in its own chat, in view or not.
+                let _ = this.with_chat(&session, |this| {
+                    this.turn_ended(&session, result, window, cx)
+                });
                 this.refresh_agent_history(window, cx);
                 cx.notify();
             })
             .ok();
         })
         .detach();
+    }
+
+    /// A turn of the chat in front ended: what it changed, what waits to go,
+    /// and a notice when Keel or the chat is out of view.
+    fn turn_ended(
+        &mut self,
+        session: &str,
+        result: anyhow::Result<Value>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.agent_panel.running = false;
+        self.agent_panel.awake = None;
+        self.mark_agent_chat_synced();
+        self.refresh_agent_changes();
+        self.session_changed(cx);
+        // What was written meanwhile goes now, in the same chat. The turn's
+        // last updates may still be on their way, apart from its end: it
+        // goes once they are in, so it shows after them.
+        if self.agent_panel.queued.is_some() {
+            self.agent_panel.notice = None;
+            let session = session.to_owned();
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(QUEUE_SETTLE).await;
+                this.update_in(cx, |this, window, cx| {
+                    let _ = this.with_chat(&session, |this| this.send_queued(window, cx));
+                })
+                .ok();
+            })
+            .detach();
+            return;
+        }
+        match result {
+            Ok(answer) => {
+                let stop = answer["stopReason"].as_str().unwrap_or("end_turn");
+                if stop != "end_turn" {
+                    self.agent_panel.notice = Some(self.strings().agent_stop_reason(stop));
+                }
+            }
+            Err(error) => self.agent_panel.notice = Some(format!("{error:#}")),
+        }
+        let said = self.agent_panel.notice.clone().unwrap_or_default();
+        self.agent_needs_you(self.strings().agent_done_title, said, window, cx);
     }
 
     /// Whether the code can come back to the message at `entry`: a turn
@@ -1376,30 +1657,31 @@ impl Workbench {
             self.open_agent(window, cx);
             return;
         };
-        if self.agent_panel.running {
-            self.cancel_agent(cx);
-        }
-        self.agent_panel.reset_thread();
+        // The chat in view goes on working out of view; a new chat is
+        // always this project's.
+        let chat = self.park_chat(window, cx);
         self.agent_panel.show_chats = false;
-        self.agent_panel.session = None;
-        // A new chat is always this project's.
-        self.agent_panel.chat_folder = None;
-        let opened = agent.new_session(&self.agent_folder());
+        let opening = agent.new_session(&self.agent_folder());
         cx.spawn_in(window, async move |this, cx| {
-            let session = opened.await;
+            let session = opening.await;
             this.update_in(cx, |this, window, cx| {
-                match session {
-                    Ok(session) => {
-                        this.agent_panel.session = session["sessionId"].as_str().map(str::to_owned);
-                        this.apply_agent_options(&session);
-                        this.agent_panel.needs_login = false;
-                        // A message written while the chat was opening.
-                        if let Some(blocks) = this.agent_panel.waiting.take() {
-                            this.prompt_agent(blocks, window, cx);
+                // The session is the chat's that asked for it, in view or not.
+                let _ = this.with_chat_where(
+                    |open| open.opened == chat,
+                    |this| match session {
+                        Ok(session) => {
+                            this.agent_panel.session =
+                                session["sessionId"].as_str().map(str::to_owned);
+                            this.apply_agent_options(&session);
+                            this.agent_panel.needs_login = false;
+                            // A message written while the chat was opening.
+                            if let Some(blocks) = this.agent_panel.waiting.take() {
+                                this.prompt_agent(blocks, window, cx);
+                            }
                         }
-                    }
-                    Err(error) => this.agent_failed_to_open(&error),
-                }
+                        Err(error) => this.agent_failed_to_open(&error),
+                    },
+                );
                 cx.notify();
             })
             .ok();
@@ -1513,10 +1795,29 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The chat in view keeps its folder; another is this project's.
+        let folder = if self.agent_panel.session.as_deref() == Some(id.as_str()) {
+            self.agent_panel.chat_folder.clone()
+        } else {
+            None
+        };
+        self.load_agent_conversation_in(id, folder, window, cx);
+    }
+
+    /// Opens Claude Code's chat `id` in the panel, working in `folder` (none
+    /// for this project).
+    pub(super) fn load_agent_conversation_in(
+        &mut self,
+        id: String,
+        folder: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.agent_panel.show_chats = false;
         self.agent_panel.view = AgentView::Agent;
         let Some(agent) = self.agent_panel.agent.clone() else {
             // The agent starts, then opens the chat instead of a new one.
+            self.agent_panel.chat_folder = folder;
             self.agent_panel.reset_thread();
             self.note_app_chat(&id);
             self.agent_panel.pending_load = Some(id.clone());
@@ -1525,9 +1826,19 @@ impl Workbench {
             cx.notify();
             return;
         };
-        if self.agent_panel.running {
+        // Open already, out of view: it comes into view as it is.
+        if self.agent_panel.session.as_deref() != Some(id.as_str()) && self.chat_is_open(&id) {
+            self.show_chat_of(&id, window, cx);
+            return;
+        }
+        // Another chat: the one in view goes on working out of view. The
+        // chat in view itself is read again from its file.
+        if self.agent_panel.session.as_deref() != Some(id.as_str()) {
+            self.park_chat(window, cx);
+        } else if self.agent_panel.running {
             self.cancel_agent(cx);
         }
+        self.agent_panel.chat_folder = folder;
         self.agent_panel.reset_thread();
         self.note_app_chat(&id);
         self.agent_panel.session = Some(id.clone());
@@ -1535,14 +1846,16 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let loaded = loaded.await;
             this.update(cx, |this, cx| {
-                match loaded {
-                    Ok(session) => {
-                        this.apply_agent_options(&session);
-                        this.mark_agent_chat_synced();
+                let _ = this.with_chat(&id, |this| {
+                    match loaded {
+                        Ok(session) => {
+                            this.apply_agent_options(&session);
+                            this.mark_agent_chat_synced();
+                        }
+                        Err(error) => this.agent_panel.notice = Some(format!("{error:#}")),
                     }
-                    Err(error) => this.agent_panel.notice = Some(format!("{error:#}")),
-                }
-                this.agent_panel.scroll.scroll_to_bottom();
+                    this.agent_panel.scroll.scroll_to_bottom();
+                });
                 cx.notify();
             })
             .ok();
@@ -1792,6 +2105,13 @@ mod tests {
             view.read_with(cx, |view, _| {
                 view.agent_panel.session.as_deref() == Some("session-2")
             })
+        });
+        // The first chat goes on out of view; closed, it is only listed.
+        view.update_in(cx, |view, window, cx| {
+            assert_eq!(view.agent_panel.others.len(), 1);
+            let first = view.agent_panel.others[0].opened;
+            view.close_chat(first, window, cx);
+            assert!(view.agent_panel.others.is_empty());
         });
         view.update_in(cx, |view, window, cx| {
             view.agent_panel.other_chats = vec![(
@@ -2314,6 +2634,135 @@ mod tests {
         // With Claude idle, Esc is left to the message box.
         view.update_in(cx, |view, window, cx| {
             assert!(!view.composer_key("escape", window, cx));
+        });
+    }
+
+    /// Chats work together: one out of view goes on, takes its own answers
+    /// and permissions and waits for you; bringing it into view or another
+    /// one stops nothing.
+    #[gpui::test]
+    fn chats_work_together_and_wait_out_of_view(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("booking.ts")).unwrap();
+        std::fs::write(&path, "const price = 90;\n").unwrap();
+        let document = Document::open(&path).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.layout.agent = true;
+            workbench
+        });
+        let session = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |view, _| view.agent_panel.session.clone())
+        };
+
+        // A long turn in the first chat, then a second chat.
+        view.update_in(cx, |view, window, cx| view.open_agent(window, cx));
+        send(&view, cx, "wait");
+        wait_until(cx, "the first turn", |cx| {
+            view.read_with(cx, |view, _| view.agent_panel.running)
+        });
+        let first = session(&view, cx).unwrap();
+        view.update_in(cx, |view, window, cx| {
+            view.new_agent_conversation(window, cx)
+        });
+        wait_until(cx, "the second chat", |cx| {
+            session(&view, cx).is_some_and(|session| session != first)
+        });
+        send(&view, cx, "ciao");
+        wait_until(cx, "the second answer", |cx| {
+            last_answer(&view, cx).as_deref() == Some("You said: ciao")
+        });
+        view.read_with(cx, |view, _| {
+            let panel = &view.agent_panel;
+            assert_eq!(panel.others.len(), 1);
+            assert!(panel.others[0].running, "the first chat goes on");
+            assert_eq!(panel.others[0].thread.entries, [Entry::User("wait".into())]);
+        });
+
+        // The second chat asks permission once out of view: it waits for you.
+        let edit = format!("edit {} 90 95", path.display());
+        send(&view, cx, &edit);
+        view.update_in(cx, |view, window, cx| {
+            view.new_agent_conversation(window, cx)
+        });
+        wait_until(cx, "the permission out of view", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel
+                    .others
+                    .iter()
+                    .any(|chat| chat.permissions.len() == 1)
+            })
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        let (asking, asking_opened) = view.read_with(cx, |view, _| {
+            let chat = view
+                .agent_panel
+                .others
+                .iter()
+                .find(|chat| !chat.permissions.is_empty())
+                .unwrap();
+            (chat.session.clone().unwrap(), chat.opened)
+        });
+        assert!(
+            cx.debug_bounds(Box::leak(
+                format!("open-chat-{asking_opened}").into_boxed_str()
+            ))
+            .is_some()
+        );
+        // It comes into view with its permission; the answer is its own.
+        view.update_in(cx, |view, window, cx| {
+            view.show_chat_of(&asking, window, cx)
+        });
+        view.update(cx, |view, cx| {
+            assert_eq!(view.agent_panel.session.as_deref(), Some(asking.as_str()));
+            assert_eq!(view.agent_panel.permissions.len(), 1);
+            view.answer_permission(0, "allow", cx)
+        });
+        wait_until(cx, "the edit", |cx| {
+            last_answer(&view, cx).as_deref() == Some("Done.")
+        });
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "const price = 95;\n"
+        );
+
+        // The first chat still works; stopped, it says so in its own chat.
+        view.update_in(cx, |view, window, cx| view.show_chat_of(&first, window, cx));
+        view.update(cx, |view, cx| {
+            assert!(view.agent_panel.running);
+            view.cancel_agent(cx);
+        });
+        wait_until(cx, "the stop", |cx| {
+            view.read_with(cx, |view, _| !view.agent_panel.running)
+        });
+        view.read_with(cx, |view, _| {
+            assert_eq!(view.agent_panel.session.as_deref(), Some(first.as_str()));
+            assert_eq!(
+                view.agent_panel.notice.as_deref(),
+                Some(view.strings().agent_stop_reason("cancelled").as_str())
+            );
+            assert_eq!(view.agent_panel.others.len(), 2);
+        });
+        // Closed, a chat leaves the row; the last one closed opens a new one.
+        view.update_in(cx, |view, window, cx| {
+            let opened: Vec<u64> = std::iter::once(view.agent_panel.chat.opened)
+                .chain(view.agent_panel.others.iter().map(|chat| chat.opened))
+                .collect();
+            for chat in opened {
+                view.close_chat(chat, window, cx);
+            }
+            assert!(view.agent_panel.others.is_empty());
+            assert!(view.agent_panel.thread.entries.is_empty());
         });
     }
 

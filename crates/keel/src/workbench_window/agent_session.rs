@@ -718,10 +718,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.agent_panel.chat_folder = folder.filter(|folder| *folder != self.agent_folder());
+        let folder = folder.filter(|folder| *folder != self.agent_folder());
         self.layout.agent = true;
         self.agent_panel.view = AgentView::Agent;
-        self.load_agent_conversation(id, window, cx);
+        self.load_agent_conversation_in(id, folder, window, cx);
         self.session_changed(cx);
         cx.notify();
     }

@@ -2441,6 +2441,11 @@ impl Workbench {
                     .as_ref(),
             )
             .child(header)
+            .children(
+                showing_agent
+                    .then(|| self.render_open_chats(colors, cx))
+                    .flatten(),
+            )
             .child(body);
         let full = self.agent_width + look.gap();
         // Slides in from the right edge, as the sidebar from the left.

@@ -1182,6 +1182,8 @@ pub struct Strings {
     pub status_pick_language: &'static str,
     /// A notice when Claude ends its turn with Keel in the background.
     pub agent_done_title: &'static str,
+    pub agent_in_chat_text: &'static str,
+    pub agent_close_chat: &'static str,
     pub agent_waiting_permission: &'static str,
     /// A button on each problem.
     pub problem_fix_with_claude: &'static str,
@@ -1949,6 +1951,18 @@ impl Strings {
     pub fn style_problems(&self, count: usize) -> String {
         self.style_problems_text
             .replace("{count}", &count.to_string())
+    }
+
+    /// "Claude finished in “Fix the login”": what happened, in which chat.
+    pub fn agent_in_chat(&self, title: &str, chat: &str) -> String {
+        let chat: String = if chat.chars().count() > 40 {
+            chat.chars().take(39).chain(['…']).collect()
+        } else {
+            chat.to_owned()
+        };
+        self.agent_in_chat_text
+            .replace("{title}", title)
+            .replace("{chat}", &chat)
     }
 
     pub fn agent_rewound(&self, count: usize) -> String {
@@ -3263,6 +3277,8 @@ pub const ITALIAN: Strings = Strings {
     status_pick_line_ending: "Scegli la fine riga",
     status_pick_language: "Scegli il linguaggio",
     agent_done_title: "Claude ha finito",
+    agent_in_chat_text: "{title} in «{chat}»",
+    agent_close_chat: "Chiudi la chat: il lavoro si ferma, la chat resta nell'elenco",
     agent_waiting_permission: "Claude aspetta il tuo permesso",
     problem_fix_with_claude: "Correggi con Claude",
     claude_fix_problem: "In `{path}`, alla riga {line}, c'è questo problema ({source}):\n\n{message}\n\nCorreggilo.",
@@ -4563,6 +4579,8 @@ pub const ENGLISH: Strings = Strings {
     status_pick_line_ending: "Select End of Line Sequence",
     status_pick_language: "Select Language Mode",
     agent_done_title: "Claude finished",
+    agent_in_chat_text: "{title} in “{chat}”",
+    agent_close_chat: "Close the chat: its work stops, the chat stays in the list",
     agent_waiting_permission: "Claude is waiting for your permission",
     problem_fix_with_claude: "Fix with Claude",
     claude_fix_problem: "In `{path}`, at line {line}, there is this problem ({source}):\n\n{message}\n\nFix it.",

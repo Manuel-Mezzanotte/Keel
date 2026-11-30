@@ -399,17 +399,20 @@ impl Workbench {
     /// What the chat is called: Claude Code's title, the one in the list of
     /// chats, or its first message.
     pub(super) fn agent_title(&self) -> String {
+        self.chat_title(&self.agent_panel.chat)
+            .unwrap_or_else(|| "Claude Code".to_owned())
+    }
+
+    /// What an open chat is called: Claude Code's title, the one in the
+    /// list of chats, or its first message. None for a chat with nothing
+    /// said yet.
+    pub(super) fn chat_title(&self, chat: &super::agent_panel::ChatState) -> Option<String> {
         let panel = &self.agent_panel;
-        if let Some(title) = panel
-            .thread
-            .title
-            .as_ref()
-            .filter(|title| !title.is_empty())
-        {
-            return title.clone();
+        if let Some(title) = chat.thread.title.as_ref().filter(|title| !title.is_empty()) {
+            return Some(title.clone());
         }
         // In the list of the folder the chat works in.
-        let listed = match &panel.chat_folder {
+        let listed = match &chat.chat_folder {
             Some(folder) => panel
                 .other_chats
                 .iter()
@@ -417,22 +420,129 @@ impl Workbench {
                 .map_or(&[][..], |(_, chats)| chats.as_slice()),
             None => panel.chats.as_slice(),
         };
-        if let Some(chat) = panel
+        if let Some(listed) = chat
             .session
             .as_ref()
-            .and_then(|id| listed.iter().find(|chat| &chat.id == id))
+            .and_then(|id| listed.iter().find(|listed| &listed.id == id))
         {
-            return chat.title.clone();
+            return Some(listed.title.clone());
         }
-        panel
-            .thread
-            .entries
-            .iter()
-            .find_map(|entry| match entry {
-                Entry::User(text) => text.lines().next().map(str::to_owned),
-                _ => None,
+        chat.thread.entries.iter().find_map(|entry| match entry {
+            Entry::User(text) => text.lines().next().map(str::to_owned),
+            _ => None,
+        })
+    }
+
+    /// The row of the open chats over the conversation, when there is more
+    /// than one: each with its state, and a click brings it into view.
+    /// Orange waits for you, the circle turns while Claude works, the blue
+    /// dot finished out of view.
+    pub(super) fn render_open_chats(
+        &self,
+        colors: Colors,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let panel = &self.agent_panel;
+        if panel.others.is_empty() {
+            return None;
+        }
+        let strings = self.strings();
+        let mut chats: Vec<(&super::agent_panel::ChatState, bool)> =
+            std::iter::once((&panel.chat, true))
+                .chain(panel.others.iter().map(|chat| (chat, false)))
+                .collect();
+        chats.sort_by_key(|(chat, _)| chat.opened);
+        let dot = |color: Hsla| {
+            div()
+                .flex_none()
+                .size(px(7.))
+                .rounded_full()
+                .bg(color)
+                .into_any_element()
+        };
+        let tabs: Vec<AnyElement> = chats
+            .into_iter()
+            .map(|(chat, in_view)| {
+                let opened = chat.opened;
+                let title = self
+                    .chat_title(chat)
+                    .unwrap_or_else(|| strings.agent_new_chat.to_owned());
+                let state: Option<AnyElement> = if !chat.permissions.is_empty() {
+                    Some(dot(cx.theme().warning))
+                } else if chat.running {
+                    Some(spinner(colors.accent, self.look.motion))
+                } else if chat.unread {
+                    Some(dot(colors.accent))
+                } else {
+                    None
+                };
+                let group: gpui::SharedString = format!("open-chat-{opened}").into();
+                div()
+                    .id(("open-chat", opened as usize))
+                    .debug_selector(move || format!("open-chat-{opened}"))
+                    .group(group.clone())
+                    .flex_none()
+                    .h(px(26.))
+                    .max_w(px(180.))
+                    .pl(px(8.))
+                    .pr(px(2.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .rounded(px(7.))
+                    .text_size(px(12.))
+                    .text_color(if in_view { colors.text } else { colors.muted })
+                    .when(in_view, |tab| tab.bg(colors.selected))
+                    .when(!in_view, |tab| {
+                        tab.cursor_pointer()
+                            .hover(|tab| tab.bg(colors.hover))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                if let Some(index) = this
+                                    .agent_panel
+                                    .others
+                                    .iter()
+                                    .position(|chat| chat.opened == opened)
+                                {
+                                    this.show_chat(index, window, cx);
+                                }
+                            }))
+                    })
+                    .children(state)
+                    .child(div().flex_1().min_w_0().truncate().child(title))
+                    .child(
+                        div()
+                            .invisible()
+                            .group_hover(group, |close| close.visible())
+                            .child(
+                                Button::new(("close-open-chat", opened as usize))
+                                    .ghost()
+                                    .xsmall()
+                                    .icon(Icon::new(IconName::X))
+                                    .tooltip(strings.agent_close_chat)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.close_chat(opened, window, cx)
+                                    })),
+                            ),
+                    )
+                    .into_any_element()
             })
-            .unwrap_or_else(|| "Claude Code".to_owned())
+            .collect();
+        Some(
+            div()
+                .id("open-chats")
+                .flex_none()
+                .px(px(8.))
+                .py(px(4.))
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .overflow_x_scroll()
+                .border_b_1()
+                .border_color(colors.border.opacity(0.6))
+                .children(tabs)
+                .into_any_element(),
+        )
     }
 
     /// The header's buttons while the chat shows: the chats, a new one, and

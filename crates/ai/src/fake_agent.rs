@@ -45,6 +45,9 @@ struct Fake {
     titles: Vec<(String, String)>,
     /// The client takes the next message suggested (`session.promptSuggestions`).
     suggests: bool,
+    /// Turns of "wait" running until their session is cancelled, by
+    /// session: other sessions go on meanwhile.
+    waiting: Vec<(String, Value)>,
 }
 
 impl Fake {
@@ -74,7 +77,9 @@ impl Fake {
             if message["id"] == json!(id) && message.get("method").is_none() {
                 return message.get("result").cloned();
             }
-            if message["method"] == "session/cancel" {
+            if message["method"] == "session/cancel"
+                && message["params"]["sessionId"] == params["sessionId"]
+            {
                 return None;
             }
             self.queued.push(message);
@@ -102,17 +107,8 @@ impl Fake {
             .collect();
         let words: Vec<&str> = text.split_whitespace().collect();
         let reply = if words.first() == Some(&"wait") {
-            // Until the client cancels.
-            loop {
-                match self.incoming.recv() {
-                    Ok(message) if message["method"] == "session/cancel" => break,
-                    Ok(message) => self.queued.push(message),
-                    Err(_) => return,
-                }
-            }
-            self.send(
-                json!({ "jsonrpc": "2.0", "id": id, "result": { "stopReason": "cancelled" } }),
-            );
+            // Until the client cancels this session; the others go on.
+            self.waiting.push((session, id));
             return;
         } else if words.first() == Some(&"edit") && words.len() >= 4 {
             let (path, old, new) = (words[1], words[2], words[3]);
@@ -260,6 +256,20 @@ impl Fake {
 
     fn handle(&mut self, message: Value) {
         let method = message["method"].as_str().unwrap_or_default().to_owned();
+        // A cancel ends the turns of its session that wait.
+        if method == "session/cancel" {
+            let session = message["params"]["sessionId"].clone();
+            let (cancelled, going): (Vec<_>, Vec<_>) = std::mem::take(&mut self.waiting)
+                .into_iter()
+                .partition(|(waiting, _)| json!(waiting) == session);
+            self.waiting = going;
+            for (_, id) in cancelled {
+                self.send(
+                    json!({ "jsonrpc": "2.0", "id": id, "result": { "stopReason": "cancelled" } }),
+                );
+            }
+            return;
+        }
         let Some(id) = message.get("id").cloned() else {
             return;
         };
@@ -448,6 +458,7 @@ fn run(input: io::PipeReader, out: io::PipeWriter) {
         queued: Vec::new(),
         titles: Vec::new(),
         suggests: false,
+        waiting: Vec::new(),
     };
     loop {
         let message = if fake.queued.is_empty() {
