@@ -115,6 +115,31 @@ impl Repo {
             .map(|text| !text.trim().is_empty())
     }
 
+    /// What the files of this folder changed since the commit `from`, the
+    /// changes not committed and the new files included: what a worktree
+    /// holds against where it parted.
+    pub fn files_changed_since(&self, from: &str) -> Result<Vec<crate::ChangedFile>> {
+        let mut files = self.files_between(from, "--")?;
+        let untracked = self.run(&["ls-files", "--others", "--exclude-standard", "-z"])?;
+        for path in untracked.split('\0').filter(|path| !path.is_empty()) {
+            if !files.iter().any(|file| file.path == path) {
+                files.push(crate::ChangedFile {
+                    status: 'A',
+                    path: path.to_owned(),
+                    original: None,
+                });
+            }
+        }
+        files.sort_by(|one, other| one.path.cmp(&other.path));
+        Ok(files)
+    }
+
+    /// Commits every change of this folder, new and deleted files too.
+    pub fn commit_all(&self, message: &str) -> Result<()> {
+        self.run(&["add", "-A"])?;
+        self.commit(message, false)
+    }
+
     /// The repository of another working folder of it.
     pub fn at(&self, folder: &Path) -> Result<Repo> {
         Repo::discover(folder)
@@ -278,6 +303,25 @@ mod tests {
             fs::read_to_string(repo.root().join("b.txt")).unwrap(),
             "nuovo\n"
         );
+
+        // What it holds against where it parted, the changes not committed
+        // and the new files too: after the merge, they parted at its last
+        // commit.
+        let from = repo.merge_base("main", "claude/calm-tide").unwrap();
+        fs::write(path.join("a.txt"), "uno\n").unwrap();
+        fs::write(path.join("d.txt"), "nuovo anche questo\n").unwrap();
+        let changed: Vec<(char, String)> = worktree
+            .files_changed_since(&from)
+            .unwrap()
+            .into_iter()
+            .map(|file| (file.status, file.path))
+            .collect();
+        assert_eq!(
+            changed,
+            [('M', "a.txt".to_owned()), ('A', "d.txt".to_owned())]
+        );
+        worktree.commit_all("the rest").unwrap();
+        assert!(!worktree.has_uncommitted_changes().unwrap());
 
         // Taken away, with a change not committed only by force; the branch
         // stays.
