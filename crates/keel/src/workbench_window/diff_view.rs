@@ -51,6 +51,14 @@ pub(super) enum DiffSource {
     /// What the branch changed since it parted from `base` (where it
     /// parted: `from`), as a pull request would show it, before opening one.
     Branch { base: String, from: String },
+    /// What a worktree of a chat holds against where it parted from
+    /// `base` (at `from`), the changes not committed included.
+    Worktree {
+        name: String,
+        base: String,
+        from: String,
+        folder: PathBuf,
+    },
 }
 
 /// A tab with differences.
@@ -84,6 +92,7 @@ pub(super) fn diff_uri(path: &str, source: &DiffSource) -> String {
             return format!("keel-pull:{number}/{to}/{path}");
         }
         DiffSource::Branch { base, .. } => return format!("keel-branch:{base}/{path}"),
+        DiffSource::Worktree { name, .. } => return format!("keel-worktree:{name}/{path}"),
     };
     format!("keel-diff:{kind}/{path}")
 }
@@ -116,6 +125,7 @@ impl Workbench {
             | DiffSource::Clipboard
             | DiffSource::Pull { .. }
             | DiffSource::Branch { .. }
+            | DiffSource::Worktree { .. }
             | DiffSource::Files(_) => {
                 return Err("not a git difference".to_owned());
             }
@@ -191,7 +201,12 @@ impl Workbench {
             };
             let headers = source == DiffSource::AllChanges
                 || (path.is_empty()
-                    && matches!(source, DiffSource::Pull { .. } | DiffSource::Branch { .. }));
+                    && matches!(
+                        source,
+                        DiffSource::Pull { .. }
+                            | DiffSource::Branch { .. }
+                            | DiffSource::Worktree { .. }
+                    ));
             let doc = super::diff_pane::DiffDoc::new(files, self.diff_split, headers);
             let strings = self.strings();
             let name = path.rsplit('/').next().unwrap_or(path);
@@ -206,6 +221,12 @@ impl Workbench {
                 DiffSource::Branch { base, .. } => {
                     format!("{name} ({})", strings.diff_against(base))
                 }
+                DiffSource::Worktree {
+                    name: worktree,
+                    base,
+                    ..
+                } if path.is_empty() => format!("«{worktree}» ↔ {base}"),
+                DiffSource::Worktree { name: worktree, .. } => format!("{name} («{worktree}»)"),
                 DiffSource::LocalHistory(_) => format!("{name} ({})", strings.history_version),
                 DiffSource::Clipboard => format!("{name} ↔ {}", strings.diff_clipboard),
                 DiffSource::Files(other) => {
@@ -264,6 +285,7 @@ impl Workbench {
                 | DiffSource::Clipboard
                 | DiffSource::Pull { .. }
                 | DiffSource::Branch { .. }
+                | DiffSource::Worktree { .. }
                 | DiffSource::Files(_) => strings.diff_all_changes.to_owned(),
             };
             self.documents.insert(
@@ -406,6 +428,26 @@ impl Workbench {
                     )
                 })
                 .collect(),
+            // The worktree's files as they are now, against where it parted.
+            DiffSource::Worktree { from, folder, .. } => {
+                let worktree =
+                    git::Repo::discover(folder).ok_or_else(|| folder.display().to_string())?;
+                worktree
+                    .files_changed_since(from)
+                    .map_err(|error| error.to_string())?
+                    .into_iter()
+                    .filter(|file| path.is_empty() || file.path == path)
+                    .map(|file| {
+                        let before = file.original.as_deref().unwrap_or(&file.path);
+                        super::diff_model::FileDiff::new(
+                            &file.path,
+                            &worktree.text_at(from, before).unwrap_or_default(),
+                            &std::fs::read_to_string(folder.join(&file.path)).unwrap_or_default(),
+                            ignore,
+                        )
+                    })
+                    .collect()
+            }
             DiffSource::AllChanges => self
                 .scm
                 .status
@@ -445,7 +487,12 @@ impl Workbench {
         };
         let all = source == DiffSource::AllChanges
             || (tab.path.is_empty()
-                && matches!(source, DiffSource::Pull { .. } | DiffSource::Branch { .. }));
+                && matches!(
+                    source,
+                    DiffSource::Pull { .. }
+                        | DiffSource::Branch { .. }
+                        | DiffSource::Worktree { .. }
+                ));
         let keys = |action: &dyn gpui::Action| {
             window
                 .highest_precedence_binding_for_action(action)

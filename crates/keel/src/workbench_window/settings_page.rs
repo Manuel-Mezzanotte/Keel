@@ -144,6 +144,7 @@ fn section_of(key: &str) -> Option<(&'static str, &'static str)> {
         | "npm.enableScriptExplorer"
         | "files.exclude" => ("Albero dei file", "File Tree"),
         "git.autofetch" | "git.autofetchPeriod" => ("Dal remoto", "From the Remote"),
+        super::chat_worktrees::PREFIX_SETTING => ("Worktree", "Worktrees"),
         "git.enableSmartCommit" | "git.postCommitCommand" | "git.branchProtection" => {
             ("Commit", "Commits")
         }

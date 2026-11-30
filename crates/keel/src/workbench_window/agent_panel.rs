@@ -244,7 +244,7 @@ pub(super) struct ChatState {
     /// How full the open chat's context is, and what it cost.
     pub(super) context: Option<ai::session_meta::ContextUsage>,
     /// A message written before the session was ready.
-    waiting: Option<Vec<Value>>,
+    pub(super) waiting: Option<Vec<Value>>,
     /// Keeps the Mac awake while a turn runs.
     awake: Option<crate::mac::Awake>,
     /// Messages written while Claude was at work, and what they show: they
@@ -267,6 +267,10 @@ pub(super) struct ChatState {
     pub(super) turn: Option<usize>,
     /// The message whose code is to come back, after a second click.
     pub(super) rewinding: Option<usize>,
+    /// The worktree it works in, when it has one of its own.
+    pub(super) worktree: Option<super::chat_worktrees::ChatWorktree>,
+    /// "In a worktree" is on, for a chat with nothing said yet.
+    pub(super) wants_worktree: bool,
     /// What was written in the message box, kept while another chat shows.
     pub(super) draft: String,
     /// It finished, or asked something, while out of view.
@@ -302,6 +306,8 @@ impl Default for ChatState {
             checkpoints: Vec::new(),
             turn: None,
             rewinding: None,
+            worktree: None,
+            wants_worktree: false,
             draft: String::new(),
             unread: false,
             opened: 0,
@@ -451,9 +457,13 @@ impl Workbench {
     /// The folder the open chat works in: its own project's for a chat of
     /// another project, otherwise this one's.
     pub(super) fn agent_chat_folder(&self) -> PathBuf {
-        self.agent_panel
-            .chat_folder
-            .clone()
+        let panel = &self.agent_panel;
+        panel
+            .worktree
+            .as_ref()
+            .filter(|worktree| !worktree.closed)
+            .map(|worktree| worktree.path.clone())
+            .or_else(|| panel.chat_folder.clone())
             .unwrap_or_else(|| self.agent_folder())
     }
 
@@ -1262,6 +1272,21 @@ impl Workbench {
         }
         self.agent_panel.thread.push_user(shown.trim());
         self.agent_panel.notice = None;
+        // In a worktree of its own: the worktree first, then the message.
+        if self.agent_panel.wants_worktree
+            && self.agent_panel.worktree.is_none()
+            && self.agent_panel.agent.is_some()
+        {
+            self.agent_panel.wants_worktree = false;
+            match &mut self.agent_panel.waiting {
+                Some(waiting) => join_message(waiting, blocks),
+                None => self.agent_panel.waiting = Some(blocks),
+            }
+            self.start_chat_worktree(window, cx);
+            self.agent_panel.scroll.scroll_to_bottom();
+            cx.notify();
+            return;
+        }
         if self.agent_panel.session.is_none() {
             // Several written while Claude starts go together.
             match &mut self.agent_panel.waiting {
@@ -1663,9 +1688,27 @@ impl Workbench {
         };
         // The chat in view goes on working out of view; a new chat is
         // always this project's.
-        let chat = self.park_chat(window, cx);
+        self.park_chat(window, cx);
         self.agent_panel.show_chats = false;
-        let opening = agent.new_session(&self.agent_folder());
+        let folder = self.agent_folder();
+        self.open_chat_session(folder, window, cx);
+        let _ = agent;
+        cx.notify();
+    }
+
+    /// A session of Claude for the chat in front, working in `folder`; a
+    /// message written meanwhile goes as soon as it opens.
+    pub(super) fn open_chat_session(
+        &mut self,
+        folder: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(agent) = self.agent_panel.agent.clone() else {
+            return;
+        };
+        let chat = self.agent_panel.opened;
+        let opening = agent.new_session(&folder);
         cx.spawn_in(window, async move |this, cx| {
             let session = opening.await;
             this.update_in(cx, |this, window, cx| {
@@ -1842,7 +1885,17 @@ impl Workbench {
         } else if self.agent_panel.running {
             self.cancel_agent(cx);
         }
-        self.agent_panel.chat_folder = folder;
+        // A folder of .claude/worktrees is a chat's worktree.
+        match folder
+            .as_deref()
+            .and_then(|folder| self.worktree_of_folder(folder))
+        {
+            Some(worktree) => {
+                self.agent_panel.worktree = Some(worktree);
+                self.agent_panel.chat_folder = None;
+            }
+            None => self.agent_panel.chat_folder = folder,
+        }
         self.agent_panel.reset_thread();
         self.note_app_chat(&id);
         self.agent_panel.session = Some(id.clone());
@@ -2768,6 +2821,117 @@ mod tests {
             assert!(view.agent_panel.others.is_empty());
             assert!(view.agent_panel.thread.entries.is_empty());
         });
+    }
+
+    /// A chat in a worktree of its own: Claude works in .claude/worktrees
+    /// with the project's .env, its changes come back with a commit and a
+    /// merge, and closed the worktree goes while its branch stays.
+    #[gpui::test]
+    fn a_chat_works_in_its_worktree_and_its_changes_come_back(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(project.path()).unwrap();
+        let git = |args: &[&str]| {
+            let done = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&root)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "git {args:?}");
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "user.name", "Test"]);
+        git(&["config", "user.email", "test@example.com"]);
+        git(&["config", "commit.gpgsign", "false"]);
+        std::fs::write(root.join("booking.ts"), "const price = 90;\n").unwrap();
+        std::fs::write(root.join(".gitignore"), ".env\n.claude/worktrees/\n").unwrap();
+        std::fs::write(root.join(".env"), "KEY=1\n").unwrap();
+        std::fs::write(root.join(".worktreeinclude"), ".env\n").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "first"]);
+        let document = Document::open(root.join("booking.ts")).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.layout.agent = true;
+            workbench
+        });
+        wait_until(cx, "the repository", |cx| {
+            view.read_with(cx, |view, _| view.scm.repo.is_some())
+        });
+        view.update_in(cx, |view, window, cx| view.open_agent(window, cx));
+        wait_until(cx, "the session", |cx| {
+            view.read_with(cx, |view, _| view.agent_panel.session.is_some())
+        });
+
+        // "In a worktree", then the first message: Claude works there.
+        view.update(cx, |view, cx| {
+            view.agent_panel.wants_worktree = true;
+            cx.notify();
+        });
+        send(&view, cx, "pwd");
+        wait_until(cx, "the answer from the worktree", |cx| {
+            last_answer(&view, cx).is_some_and(|answer| answer.contains(".claude/worktrees/"))
+        });
+        let worktree = view.read_with(cx, |view, _| view.agent_panel.worktree.clone().unwrap());
+        assert_eq!(
+            last_answer(&view, cx).unwrap(),
+            format!("cwd: {}", worktree.path.display())
+        );
+        assert!(
+            worktree.branch.starts_with("claude/"),
+            "{}",
+            worktree.branch
+        );
+        assert_eq!(worktree.base, "main");
+        assert_eq!(
+            std::fs::read_to_string(worktree.path.join(".env")).unwrap(),
+            "KEY=1\n"
+        );
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert!(cx.debug_bounds("agent-worktree-strip").is_some());
+
+        // What Claude changed there comes here, committed and merged.
+        std::fs::write(worktree.path.join("booking.ts"), "const price = 95;\n").unwrap();
+        view.update_in(cx, |view, window, cx| {
+            view.bring_worktree_changes(window, cx)
+        });
+        let bring = view.read_with(cx, |view, _| view.words("Porta qui", "Bring here"));
+        cx.simulate_prompt_answer(bring);
+        wait_until(cx, "the merge", |_| {
+            std::fs::read_to_string(root.join("booking.ts")).unwrap() == "const price = 95;\n"
+        });
+
+        // Closed, the worktree goes; its branch stays, and the chat reads.
+        view.update_in(cx, |view, window, cx| view.close_chat_worktree(window, cx));
+        let close = view.read_with(cx, |view, _| {
+            view.words("Chiudi il worktree", "Close the worktree")
+        });
+        cx.simulate_prompt_answer(close);
+        wait_until(cx, "the worktree closed", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel
+                    .worktree
+                    .as_ref()
+                    .is_some_and(|worktree| worktree.closed)
+            })
+        });
+        assert!(!worktree.path.exists());
+        let repo = git::Repo::discover(&root).unwrap();
+        assert!(
+            repo.branches()
+                .unwrap()
+                .iter()
+                .any(|branch| branch.name == worktree.branch)
+        );
     }
 
     /// A model the agent refuses stays unchosen: the card shows the model

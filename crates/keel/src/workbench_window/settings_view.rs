@@ -657,6 +657,17 @@ pub(super) const CATALOG: &[Entry] = &[
         ),
     },
     Entry {
+        key: super::chat_worktrees::PREFIX_SETTING,
+        page: Page::Git,
+        kind: Kind::Text,
+        default: "\"claude\"",
+        title: ("Prefisso dei rami dei worktree", "Worktree Branch Prefix"),
+        description: (
+            "Un worktree di una chat di Claude sta in .claude/worktrees, sul ramo «prefisso/nome», come «claude/calm-tide». Vuoto, il ramo è solo il nome.",
+            "A worktree of a Claude chat lives in .claude/worktrees, on the branch “prefix/name”, as “claude/calm-tide”. Empty, the branch is the name alone.",
+        ),
+    },
+    Entry {
         key: "git.autofetch",
         page: Page::Git,
         kind: Kind::Switch,

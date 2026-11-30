@@ -519,6 +519,16 @@ impl Gh {
         self.run(&args, Some(body))
     }
 
+    /// A pull request from this folder's branch, its title and description
+    /// from the commits, towards `base` (the default branch without it).
+    pub(super) fn create_filled(&self, base: Option<&str>) -> Result<String, String> {
+        let mut args = vec!["pr", "create", "--fill"];
+        if let Some(base) = base {
+            args.extend(["--base", base]);
+        }
+        self.run(&args, None).map(|url| url.trim().to_owned())
+    }
+
     pub(super) fn create(&self, title: &str, body: &str, draft: bool) -> Result<String, String> {
         let mut args = vec!["pr", "create", "--title", title, "--body-file", "-"];
         if draft {
