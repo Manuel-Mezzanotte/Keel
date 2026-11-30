@@ -743,8 +743,23 @@ impl Workbench {
         }
     }
 
-    fn toggle_diff_spaces(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn toggle_diff_spaces(&mut self, cx: &mut Context<Self>) {
         self.diff_ignore_spaces = !self.diff_ignore_spaces;
+        // Claude's changes are drawn from what Keel kept.
+        let agent: Vec<PathBuf> = self
+            .documents
+            .values()
+            .filter_map(|document| match &document.backing {
+                Backing::Diff(DiffTab {
+                    source: DiffSource::Agent(path),
+                    ..
+                }) => Some(PathBuf::from(path)),
+                _ => None,
+            })
+            .collect();
+        for path in agent {
+            self.refresh_agent_change_notes(&path);
+        }
         let docs: Vec<(String, DiffSource, super::diff_pane::DiffDoc)> = self
             .documents
             .values()

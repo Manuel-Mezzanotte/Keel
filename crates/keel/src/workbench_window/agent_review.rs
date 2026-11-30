@@ -9,7 +9,7 @@ use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::checkbox::Checkbox;
 use gpui_component::diff::{Diff, DiffFile, DiffMode, DiffState};
 use gpui_component::input::{Textarea, TextareaState};
-use gpui_component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit_assets::IconName;
 
 use super::diff_view::{DiffSource, DiffTab, diff_uri};
@@ -430,7 +430,7 @@ impl Workbench {
             change.path.display().to_string(),
             change.before.as_deref().unwrap_or_default(),
             now,
-            false,
+            self.diff_ignore_spaces,
         );
         diff.notes = self
             .agent_panel
@@ -446,7 +446,7 @@ impl Workbench {
     }
 
     /// Shows the comments again in the open tab of a change.
-    fn refresh_agent_change_notes(&mut self, path: &Path) {
+    pub(super) fn refresh_agent_change_notes(&mut self, path: &Path) {
         let Some(change) = self
             .agent_panel
             .changes
@@ -1030,6 +1030,15 @@ impl Workbench {
             .when(!self.agent_panel.review.is_empty(), |toolbar| {
                 toolbar.child(self.render_agent_comments_bar("agent-tab", true, colors, cx))
             })
+            .child(
+                Button::new("agent-tab-spaces")
+                    .ghost()
+                    .small()
+                    .label(strings.diff_ignore_spaces)
+                    .selected(self.diff_ignore_spaces)
+                    .tooltip(strings.diff_ignore_spaces_tip)
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_diff_spaces(cx))),
+            )
             .children(previous.map(|previous| {
                 Button::new("agent-tab-previous")
                     .ghost()
@@ -1487,6 +1496,58 @@ mod tests {
             assert_eq!((block.old, block.new), (0..1, 0..1));
             assert_eq!(tab.doc.as_ref().unwrap().file_lines(0).unwrap().2.len(), 1);
         });
+    }
+
+    /// "Ignore Spaces" leaves out of a change of Claude the lines that
+    /// changed only in their spaces.
+    #[gpui::test]
+    fn spaces_can_be_left_out_of_claudes_changes(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("prices.ts")).unwrap();
+        std::fs::write(&path, "const low = 90;\nconst a = 1;\nconst b = 2;\n").unwrap();
+        let other = project.path().join("README.md");
+        std::fs::write(&other, "# Prices\n").unwrap();
+        let document = Document::open(&other).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.open_agent(window, cx);
+            workbench
+        });
+        wait_until(cx, "the agent", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel.status == super::super::agent_panel::AgentStatus::Ready
+            })
+        });
+        agent_edit(&view, cx, &path, "90", "95");
+        // Claude also changed the spaces of a line further down.
+        std::fs::write(&path, "const low = 95;\nconst a = 1;\nconst b =   2;\n").unwrap();
+        view.update_in(cx, |view, window, cx| {
+            view.refresh_agent_changes();
+            view.open_agent_change(&path, window, cx);
+        });
+        let uri = diff_uri("", &DiffSource::Agent(path.display().to_string()));
+        let blocks = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |view, _| {
+                let Some(Backing::Diff(tab)) = view.documents.get(&uri).map(|doc| &doc.backing)
+                else {
+                    return 0;
+                };
+                tab.doc.as_ref().unwrap().file_lines(0).unwrap().2.len()
+            })
+        };
+        assert_eq!(blocks(&view, cx), 2);
+        view.update(cx, |view, cx| view.toggle_diff_spaces(cx));
+        assert_eq!(blocks(&view, cx), 1);
+        view.update(cx, |view, cx| view.toggle_diff_spaces(cx));
+        assert_eq!(blocks(&view, cx), 2);
     }
 
     #[gpui::test]
