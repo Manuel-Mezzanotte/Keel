@@ -149,6 +149,12 @@ impl Workbench {
                     .text_color(colors.muted)
                     .child(if panel.chats.is_empty() && panel.other_chats.is_empty() {
                         strings.agent_no_chats
+                    } else if panel.chat_search.searching {
+                        // Not nothing yet: the text is still being read.
+                        self.words(
+                            "Cerco nel testo delle chat…",
+                            "Searching the text of the chats…",
+                        )
                     } else {
                         strings.agent_no_match
                     }),

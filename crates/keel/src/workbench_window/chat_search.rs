@@ -22,6 +22,8 @@ pub(super) struct ChatSearch {
     pub(super) query: String,
     /// By chat, a piece of its text around the words.
     pub(super) found: HashMap<String, String>,
+    /// The text is being searched: nothing found yet is not nothing.
+    pub(super) searching: bool,
     task: Option<Task<()>>,
 }
 
@@ -67,6 +69,7 @@ impl Workbench {
         state.query = query.clone();
         state.found.clear();
         state.task = None;
+        state.searching = false;
         if query.chars().count() < SHORTEST || self.agent_panel.fake {
             return;
         }
@@ -88,6 +91,7 @@ impl Workbench {
             )
         }));
         let cache = self.data_dir.as_ref().map(|data| data.join("chat-text"));
+        self.agent_panel.chat_search.searching = true;
         self.agent_panel.chat_search.task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PAUSE).await;
             let words = query.clone();
@@ -98,6 +102,7 @@ impl Workbench {
                 let state = &mut this.agent_panel.chat_search;
                 if state.query == query {
                     state.found = found;
+                    state.searching = false;
                     cx.notify();
                 }
             })
