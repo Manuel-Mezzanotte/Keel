@@ -217,10 +217,10 @@ Dopo le prime prove dell'app vera (18 novembre) sono arrivati altri giri di rito
   Il dettaglio, quello che è andato diversamente e le prove a mano sono in [`PIANO-0.1.4.md`](PIANO-0.1.4.md), «Com'è andata».
 
 Stato dei controlli all'ultimo commit:
-- tutti i test passano: 671, più 29 da lanciare a mano; nell'app 378, più 6 (1° dicembre);
+- tutti i test passano: 672, più 29 da lanciare a mano; nell'app 379, più 6 (1° dicembre);
 - clippy non segnala niente;
 - la prima schermata di Keel arriva in 417 ms con un progetto e un file, media di tre avvii (1° dicembre); con 20 schede e due progetti riaperti, in 483 ms;
-- **misure del 1° dicembre** (versione release, `footprint` di tutti i processi dopo 40 secondi): 149 MB con un progetto e un file, 249 MB con 20 schede e due progetti, 158 MB con un progetto di 100.000 file. Due cose da sistemare, scritte in `IDEE.md`: un file JSON da 49 MB porta Keel a 2–2,9 GB, e mentre Claude lavora la CPU sale al 30% di un core per le animazioni che si ripetono. Le misure di Claude si rifanno con `KEEL_MEASURE_CLAUDE` nella build delle foto (`snapshots.rs`);
+- **misure del 1° dicembre** (versione release, `footprint` di tutti i processi dopo 40 secondi): 149 MB con un progetto e un file, 249 MB con 20 schede e due progetti, 158 MB con un progetto di 100.000 file. Una cosa da sistemare, scritta in `IDEE.md`: un file JSON da 49 MB porta Keel a 2–2,9 GB. La CPU mentre Claude lavora (30% di un core, per le animazioni che si ripetono) è stata corretta prima dell'uscita: ora le animazioni ridisegnano la finestra 12 volte al secondo (`REPEAT_FPS` in `motion_bits.rs`), circa il 5%. Le misure di Claude si rifanno con `KEEL_MEASURE_CLAUDE` nella build delle foto (`snapshots.rs`);
 - **memoria di Keel** (22 novembre, versione installata, M4 Pro, language server spenti), come la dà Monitoraggio Attività: 132 MB con una finestra vuota, 271 MB con un progetto e un file, 299 MB con 450 file e 20 schede, 326 MB con due progetti. I 130–150 MB scritti in `PIANO.md` sono la memoria residente (RSS), che non conta quella grafica: non vanno usati per i confronti;
 - **confronto** (rimisurato il 1° dicembre con la 0.1.4, stesso Mac, stesso progetto e stesso file Rust, profilo vuoto, nessuna estensione, media di tre avvii; il 27 novembre erano 180, 748 e 1.344 MB, il 22 novembre 265, 1.014 e 1.320):
 
@@ -242,7 +242,7 @@ Stato dei controlli all'ultimo commit:
 La 0.1.4 è uscita il 1° dicembre (build 6, tag `v0.1.4`), con il sito, il README e il confronto rimisurato. Il suo piano, con cosa è stato fatto, cosa è andato diversamente e le prove a mano, è in [`PIANO-0.1.4.md`](PIANO-0.1.4.md). Restano le prove a mano della 0.1.3 e della 0.1.4, che l'autore fa ora, con la 0.1.4 installata: i difetti che trova vengono prima di tutto il resto.
 
 La 0.1.5 non ha ancora un piano. I candidati:
-- **la CPU mentre Claude lavora** (30% di un core) e **i file grandi** (un JSON da 49 MB porta Keel a 2–2,9 GB), misurati il 1° dicembre e scritti in `IDEE.md`;
+- **i file grandi:** un JSON da 49 MB porta Keel a 2–2,9 GB (misurato il 1° dicembre, in `IDEE.md`);
 - quello che il piano della 0.1.4 ha spostato: «Risolvi con Claude» sui conflitti, le azioni di GitHub, Mermaid e le formule nell'anteprima, Claude che usa la pagina da solo.
 
 Ogni versione parte col via dell'autore, con un piano come quello della 0.1.4.

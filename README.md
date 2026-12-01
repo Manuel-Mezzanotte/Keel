@@ -342,7 +342,7 @@ flowchart LR
 ## Development
 
 ```bash
-cargo test --workspace                     # 671 tests, with no window on screen
+cargo test --workspace                     # 672 tests, with no window on screen
 cargo clippy --workspace --all-targets     # no warnings
 scripts/snapshots.sh <folder>              # the window drawn off screen, as PNG
 scripts/third-party-licenses.py            # the licence notices, after changing dependencies

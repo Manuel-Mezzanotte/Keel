@@ -113,8 +113,12 @@ da solo: le novità che mostra nell'aggiornamento vengono da qui, più brevi.
   Keel pesa meno: 149 MB con un progetto aperto, contro i 180 MB della
   0.1.3, dove VS Code ne usa 1.168 e Cursor 1.596.
 
-### Da correggere
+### Corretto
 
+- **Keel affaticato mentre Claude lavora:** il segno di Claude che respira
+  e le rotelline ridisegnavano tutta la finestra a ogni fotogramma dello
+  schermo, il 30% di un core finché Claude lavorava. Ora la ridisegnano 12
+  volte al secondo: circa il 5%.
 - **L'adattatore di Claude partito da solo**: in Keel niente lo
   avvia senza che tu lo chieda, e ora un test lascia una finestra da sola
   per un minuto e controlla.

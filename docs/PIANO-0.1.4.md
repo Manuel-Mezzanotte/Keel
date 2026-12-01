@@ -619,7 +619,15 @@ Il 27 novembre erano 180, 748 e 1.344 MB. Keel scende con il motore nuovo; VS Co
 - **Un file JSON da 49 MB** (sotto i 50 MB, oltre i quali Keel chiede prima di aprirlo): prima schermata in 538 ms, ma Keel arriva a 2–2,9 GB. È da sistemare: VS Code, sopra i 20 MB, spegne colori e pieghe.
 - **La CPU mentre Claude lavora:** con il pannello fermo 0–0,8% di un core; mentre Claude lavora 30–32%, e 100 MB in più; mentre aspetta un permesso 14–32%. La causa sono le animazioni che si ripetono (il segno di Claude che respira, le rotelline): GPUI ridisegna tutta la finestra a ogni fotogramma dello schermo. È lo stesso problema che Zed ha corretto nella 1.31. Per misurarlo senza Claude vero, la build delle foto ha `KEEL_MEASURE_CLAUDE` (`9ecf491`): apre il pannello con l'agente finto in una finestra vera e gli manda `wait` (un turno che non finisce), `edit` (un permesso chiesto) o niente.
 
-I due difetti, la CPU con Claude e i file grandi, sono in `IDEE.md` per la 0.1.5.
+**La CPU mentre Claude lavora, corretta prima dell'uscita** (`3814145`, chiesto dall'autore). GPUI 0.3.14 ha già un tetto ai fotogrammi delle animazioni (`Animation::with_max_fps`): le quattro animazioni che si ripetono ora ridisegnano la finestra 12 volte al secondo (`REPEAT_FPS` in `motion_bits.rs`), la barra di avanzamento del terminale, che scorre, 24. Un test conta i ridisegni chiesti da una rotellina in un secondo. Rimisurato nella stessa finestra vera:
+
+| | Prima | Dopo |
+|---|---|---|
+| Pannello di Claude fermo | 0–0,8% | 0% |
+| Claude al lavoro | 30–32% | 5,3–5,4% |
+| Claude che aspetta un permesso | 14–32% | 0,7–4,4% |
+
+Con lo schermo spento la misura non vale: macOS non disegna le finestre, e Keel resta a 0% con 68 MB. Resta in `IDEE.md`, per la 0.1.5, il file grande.
 
 **I difetti delle prove a mano della 0.1.3:** non ne sono arrivati, e la voce è uscita dai changelog.
 
@@ -629,6 +637,10 @@ I due difetti, la CPU con Claude e i file grandi, sono in `IDEE.md` per la 0.1.5
 - `HANDOFF.md` e `IDEE.md`;
 - le note del rilascio in `target/release-notes-0.1.4.md`;
 - nel sito, la pagina delle novità con la 0.1.4 e i numeri nuovi, anche nel film.
+
+**Le tue prove a mano** (a versione finita):
+1. Mentre Claude lavora, il segno che respira e le rotelline si muovono a 12 fotogrammi al secondo: devono sembrare fluidi, o quasi.
+2. In Monitoraggio Attività, mentre Claude lavora, Keel resta intorno al 5% di CPU.
 
 **Resta**, con l'autore: `scripts/release.sh 0.1.4 target/release-notes-0.1.4.md` con la VPN accesa (il codice di verifica lo scrive l'autore); poi, quando lo chiede l'autore, il push di `develop` e del tag, e di KeelSite su `main` per pubblicare il sito.
 

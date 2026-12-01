@@ -107,8 +107,12 @@ itself: the notes it shows in the update come from here, shorter.
   project open, against 180 MB with 0.1.3, where VS Code uses 1,168 and
   Cursor 1,596.
 
-### To fix
+### Fixed
 
+- **Keel busy while Claude works:** Claude's breathing mark and the
+  spinners redrew the whole window at every frame of the screen, 30% of a
+  core for as long as Claude worked. They now redraw 12 times a second:
+  about 5%.
 - **Claude's adapter starting by itself**: nothing in Keel starts
   it unasked, and a test now leaves a window alone for a minute to check.
 - **A Keel that did not quit** on the quit signal: it did not
