@@ -10,7 +10,7 @@ use gpui::{
 };
 use gpui_component::button::{Button, ButtonVariants as _, DropdownButton};
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_component::menu::DropdownMenu as _;
+use gpui_component::menu::{ContextMenuExt as _, DropdownMenu as _};
 use gpui_component::{Disableable as _, Icon, Sizable as _};
 use gpui_kit_assets::IconName;
 
@@ -1789,6 +1789,29 @@ impl Workbench {
                             .group_hover("scm-row", |buttons| buttons.visible())
                             .children(buttons),
                     )
+                    // A right click: the file goes with Claude's next
+                    // message, as from the Explorer.
+                    .context_menu({
+                        let focus = self.focus_handle.clone();
+                        let absolute = self
+                            .scm
+                            .repo
+                            .as_ref()
+                            .map(|repo| repo.absolute(&path))
+                            .filter(|_| !deleted);
+                        move |menu, _, _| {
+                            let menu = menu.action_context(focus.clone());
+                            match &absolute {
+                                Some(absolute) => menu.menu(
+                                    strings.agent_add_to_claude,
+                                    Box::new(super::explorer_more::AddToClaude {
+                                        path: absolute.clone(),
+                                    }),
+                                ),
+                                None => menu,
+                            }
+                        }
+                    })
                     .into_any_element();
                 match arrived {
                     Some(key) => super::motion_bits::arriving(row, &key, self.look),
