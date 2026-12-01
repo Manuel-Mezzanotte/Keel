@@ -69,6 +69,37 @@ fn side(view: SideView) -> impl Fn(&mut Workbench, &mut Window, &mut Context<Wor
     }
 }
 
+/// `KEEL_MEASURE_CLAUDE=wait` (or `edit FILE OLD NEW`, or `idle`): the
+/// window opens Claude's panel with the fake agent and sends that, so the
+/// CPU of Keel while Claude works or waits can be measured in a real
+/// window, without Claude. Only in the build with the pictures.
+pub(super) fn measure_claude(window: &mut Window, cx: &mut Context<Workbench>) {
+    let Ok(prompt) = std::env::var("KEEL_MEASURE_CLAUDE") else {
+        return;
+    };
+    cx.spawn_in(window, async move |this, cx| {
+        cx.background_executor().timer(Duration::from_secs(2)).await;
+        this.update_in(cx, |workbench, window, cx| {
+            workbench.agent_panel.fake = true;
+            workbench.layout.agent = true;
+            workbench.agent_panel.view = super::agent_panel::AgentView::Agent;
+            workbench.ensure_agent(window, cx);
+            cx.notify();
+        })
+        .ok();
+        cx.background_executor().timer(Duration::from_secs(2)).await;
+        if prompt != "idle" {
+            this.update_in(cx, |workbench, window, cx| {
+                // The editor in front: Esc in Claude's box would stop it.
+                say(workbench, &prompt, window, cx);
+                workbench.focus_pane(0, window, cx);
+            })
+            .ok();
+        }
+    })
+    .detach();
+}
+
 /// The pictures, in order; each starts from the window the last one left.
 fn shots() -> Vec<Shot> {
     let mut shots = Vec::new();

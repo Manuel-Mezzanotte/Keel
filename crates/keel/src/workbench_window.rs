@@ -1011,6 +1011,8 @@ impl Workbench {
             workbench.log(notice.clone());
             workbench.status_message = Some(notice);
         }
+        #[cfg(feature = "snapshots")]
+        snapshots::measure_claude(window, cx);
         workbench
     }
 
