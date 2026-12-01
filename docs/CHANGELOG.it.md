@@ -31,10 +31,16 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
   l'apertura in una finestra sua e la chiusura (chiedendo prima; il ramo
   resta). Anche la vista Git elenca i worktree, e li crea, li apre e li
   toglie; nella palette c'è «Git: Nuovo worktree…».
-- **Rivedere meglio le modifiche** (da fare): accetta e rifiuta per blocco;
-  «visto» per file, come su GitHub; le modifiche di ogni turno sotto la
-  risposta; gli spazi da nascondere; «Fai rivedere a Claude», con i
-  problemi sotto le loro righe.
+- **Rivedere meglio le modifiche** (fatto): Accetta e Rifiuta su ogni
+  blocco di una modifica, accanto al commento: rifiutare rimette solo le
+  sue righe. Una casella «Visto» su ogni file cambiato, come su GitHub,
+  che si toglie quando Claude cambia di nuovo il file. Sotto ogni
+  risposta, i file cambiati in quel turno con le loro righe, a un clic da
+  quello che il turno ha fatto. «Ignora spazi» nella scheda di una
+  modifica. «Fai rivedere a Claude» le sue modifiche, o dalla palette
+  tutto il ramo: ogni problema arriva sotto la sua riga, con il suo peso
+  (importante, c'era già, dettaglio), e in un riquadro con «Correggi» e
+  «Correggi tutto».
 - **L'adattatore nuovo, 0.113** (fatto): l'uscita di un comando riempie la
   sua riga mentre gira; il prossimo messaggio che Claude suggerisce compare
   in grigio nel campo vuoto, e Tab o → lo scrive (un interruttore nelle
@@ -42,18 +48,30 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
   matita sul tuo messaggio lo riapre nel campo, da cambiare e rimandare da
   quel punto, in una copia della chat; un errore dice cosa è successo, come
   un modello che chiede crediti; `/plugin` è nel menu `/`. I livelli di
-  ragionamento di ogni modello vengono dall'adattatore. I subagenti mostrati
-  a parte arrivano con «Cosa gira in sottofondo».
-- **Cercare nelle chat** (da fare), nel testo e non solo nei titoli.
-- **Una domanda a lato** (da fare): ⌘; o `/btw`, legge la chat ma la
-  risposta non ci entra.
-- **Cosa gira in sottofondo** (da fare): subagenti, comandi lunghi e
-  attività programmate in un elenco, con lo stop.
-- **Personalizza** (da fare): i server MCP con il loro stato e
-  «Riconnetti», le regole dei permessi, `CLAUDE.md`, gli hook.
-- **«Aggiungi a Claude» dalla vista Git** (da fare), col tasto destro su un
+  ragionamento di ogni modello vengono dall'adattatore. I subagenti si vedono
+  a parte, in «Cosa gira in sottofondo».
+- **Cercare nelle chat** (fatto), in quello che hai scritto e che Claude
+  ha risposto, non solo nei titoli: le parole trovate compaiono sotto il
+  titolo. Le parole di una chat si tolgono una volta dal file di Claude
+  Code e si tengono finché la chat non va avanti, così la ricerca è
+  veloce anche tra centinaia di megabyte di chat.
+- **Una domanda a lato** (fatto): ⌘; o `/btw`, e Claude risponde dalla
+  chat in un riquadro sopra il campo; né la domanda né la risposta entrano
+  nella chat.
+- **Cosa gira in sottofondo** (fatto): i subagenti di Claude, ognuno con
+  il passo a cui è e lo stop, e i comandi mandati in sottofondo, finché
+  non finiscono, in un riquadro. Le attività programmate di Claude Code
+  restano righe della chat: l'adattatore non dà a Keel il modo di
+  seguirle.
+- **Personalizza Claude** (fatto), in una scheda: i server MCP con il loro
+  stato, Riconnetti, Accendi e Spegni; le regole dei permessi (consenti,
+  chiedi, nega) delle impostazioni di Claude Code, tue, del progetto e
+  locali, da aggiungere e togliere; `CLAUDE.md`, da aprire o cominciare;
+  gli hook.
+- **«Aggiungi a Claude» dalla vista Git** (fatto), col tasto destro su un
   file cambiato.
-- **Una chat in una scheda dell'editor** (da fare), da affiancare al codice.
+- **Una chat in una scheda dell'editor** (fatto), accanto al codice, e di
+  nuovo nel pannello.
 
 ### La pagina del progetto
 

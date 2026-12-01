@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre, la 4 il 1° dicembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -491,6 +491,63 @@ Lo stile non pesa: stessa memoria, stessi tempi, un processo solo. Queste misure
 7. Su un repository di prova con GitHub, Pull request porta il ramo sul remoto e apre la richiesta: l'avviso ha il link.
 8. Nella vista Git, sezione Worktree: il worktree della chat c'è, con la stellina. «+» ne crea un altro col nome proposto; il cestino lo toglie chiedendo prima.
 9. In Impostazioni › Git cambia «Prefisso dei rami dei worktree»: il worktree dopo usa il prefisso nuovo.
+
+### Sottofase 4 — Rivedere e le piccole cose (1° dicembre)
+
+**Fatto**, in commit piccoli su `develop`:
+- **Accetta e Rifiuta per blocco** (`bfa4e79`): accanto al 💬 di ogni blocco, nella scheda di una modifica di Claude. Rifiutare rimette nel file solo le righe del blocco; i commenti di quelle righe vanno via e quelli sotto si spostano con le righe. Accettare tiene il blocco, come se il file fosse sempre stato così. Quando non resta niente da guardare, il file esce dall'elenco. Una scheda disegnata prima che Claude cambiasse ancora il file si ridisegna, senza fare niente.
+- **«Visto» e le modifiche di ogni turno** (`e352eb2`):
+  - ogni file delle modifiche di Claude ha la casella «Visto», nell'elenco e nella sua scheda; un file visto ha il nome più chiaro, e torna da vedere quando Claude lo cambia ancora;
+  - sotto la risposta di ogni turno finito c'è una riga con i file che quel turno ha cambiato e le loro righe +/−. Un clic apre quello che il turno ha fatto al file: il testo di prima del turno contro quello che ha trovato il turno dopo, o il file di adesso.
+- **Ignora spazi** (`fd573da`) nella scheda di una modifica di Claude, come nelle altre differenze.
+- **«Fai rivedere a Claude»** (`0ff8ccb`):
+  - un pulsante nell'elenco delle modifiche e due comandi nella palette: le modifiche di Claude, o tutto il ramo rispetto alla sua base;
+  - Claude elenca i problemi in un blocco ```` ```keel-review ````, una riga per problema (`percorso:riga | peso | cosa non va`), e non corregge niente;
+  - Keel legge il blocco a fine turno: ogni problema compare sotto la sua riga nella scheda della modifica, con il suo peso (importante, c'era già, dettaglio), e in un riquadro sopra il campo con «Correggi» e «Correggi tutto», che mandano i problemi a Claude.
+- **Cercare nelle chat** (`fbbb5f6`): il campo dell'elenco trova una chat anche da quello che ci è stato detto, e le parole trovate compaiono sotto il titolo. Le chat sono grandi (le 27 di un progetto fanno 933 MB, quasi tutti uscite degli strumenti) e le loro parole no (3,1 MB, lette in 0,57 s): Keel le toglie una volta, le tiene nella cartella dei dati (`chat-text/`) finché la chat non va avanti, e cerca lì, in sottofondo.
+- **La domanda a lato** (`285594c`): ⌘; o `/btw`, anche nel menu `/`. Claude risponde dalla chat in un riquadro sopra il campo, con Copia e ✕, e la chat resta com'era.
+- **Cosa gira in sottofondo** (`5547955`), in un riquadro sopra il campo:
+  - i subagenti di Claude, ognuno col passo a cui è e lo stop;
+  - i comandi mandati in sottofondo, finché il loro terminale non si chiude; il loro stop chiede a Claude di fermarli.
+- **Personalizza Claude** (`89ded72`), in una scheda, dal menu dell'account del pannello o dalla palette: i server MCP col loro stato, con Riconnetti, Accendi e Spegni; le regole dei permessi dei tre file delle impostazioni di Claude Code, da aggiungere e togliere; i `CLAUDE.md`, da aprire o cominciare; gli hook, ognuno col suo file.
+- **«Aggiungi a Claude» dalla vista Git** (`5e5971b`), col tasto destro su un file cambiato.
+- **La chat in una scheda** (`57efb21`): il pulsante accanto all'intestazione del pannello, o la palette, sposta la chat in una scheda dell'editor. La chat sta in un posto alla volta: il pannello, se lo riapri, dice dov'è, e «Riporta qui» chiude la scheda.
+- **Due correzioni trovate guardando le foto:** mentre la prima ricerca legge le parole delle chat, l'elenco ora dice che sta cercando invece di «nessuna chat» (`d294368`); la nota dei server MCP va a capo in un gruppo stretto (`6085a70`).
+
+**Diverso dal piano:**
+- **La domanda a lato non è quella di Claude Code.** L'adattatore non la offre: non chiede mai a Claude Code la sua `side_question`, e `/btw` non è tra i suoi comandi. Keel fa la domanda in una copia della chat (`session/fork`), cancellata appena risponde, come `/usage` gira in una sessione sua. La copia legge ma non scrive, e i suoi permessi sono rifiutati. Costa come un messaggio con tutta la chat.
+- **I subagenti adesso stanno a parte.** Keel dice all'adattatore che li sa tenere in sessioni loro (`subagents` in `initialize`). L'adattatore annuncia ogni subagente sulla sua chat con `subagent_update`, con il suo stato, e lo stop è un `session/cancel` sulla sua sessione. I passi del subagente non sono più righe della chat: il riquadro mostra quello a cui è. Un permesso che chiede compare nella chat per cui lavora.
+- **I comandi in sottofondo li ferma solo Claude.** Per i programmi che non sono AIR di JetBrains, l'adattatore non dà lo stop dei comandi in sottofondo, e neppure il ciclo delle attività programmate di Claude Code. Così «Ferma» chiede a Claude di fermare il comando, e le attività programmate restano righe della chat.
+- **«Fai rivedere a Claude» usa un formato chiesto da Keel,** il blocco ```` ```keel-review ````, perché Claude non ne ha uno suo che Keel sappia leggere. Senza quel blocco la revisione è solo la risposta nella chat. «Correggi» manda un messaggio, non corregge da solo.
+- **Personalizza:** lo stato dei server MCP si legge con `/mcp` in una sessione a parte nella cartella del progetto, che vede anche i server del progetto e poi si cancella, senza spendere token. Riconnetti, Accendi e Spegni girano invece nella chat aperta, dove i server lavorano, e si vedono nella chat come se li avessi scritti tu. Gli hook si leggono; per cambiarli si apre il loro file.
+
+**Controlli:**
+- 662 test, tutti verdi; clippy pulito, anche con la feature delle foto;
+- i test nuovi:
+  - un blocco rifiutato e uno accettato, con il commento sotto che si sposta;
+  - le righe dei turni e «Visto» che si toglie quando Claude cambia di nuovo il file;
+  - «Ignora spazi»;
+  - la revisione dall'inizio alla fine, con l'agente finto che risponde con due problemi;
+  - la lettura e la cache delle parole delle chat;
+  - la domanda a lato che lascia la chat com'era, cancella la copia e rifiuta una modifica chiesta di lato;
+  - un subagente fermato e un comando in sottofondo fino alla sua fine;
+  - la pagina «Personalizza Claude», con una cartella di Claude Code di prova al posto di `~/.claude`;
+  - la chat in una scheda e di nuovo nel pannello;
+- l'agente finto ora sa fare subagenti, comandi in sottofondo, revisioni e `/mcp`;
+- le foto di `scripts/snapshots.sh` (`da9f29f`): `claude-chats-search` e `-found`, `claude-turn-changes` e `-allowed`, `claude-findings`, `claude-side-question`, `claude-background`, `claude-customize`, `claude-tab`. Lo script preme Esc prima di ogni foto, e col campo di Claude attivo Esc ferma il turno: la modifica da permettere si chiede con l'editor davanti.
+
+**Le tue prove a mano** (a versione finita):
+1. Chiedi a Claude di cambiare due punti lontani dello stesso file. Nella scheda della modifica, «Rifiuta» su un blocco rimette solo quelle righe; «Accetta» sull'altro, e il file esce dall'elenco.
+2. Spunta «Visto» su un file e chiedi a Claude di cambiarlo ancora: la spunta va via.
+3. Sotto ogni risposta c'è la riga dei file cambiati in quel turno; un clic su un file apre le differenze di quel turno.
+4. In una modifica che cambia anche gli spazi, «Ignora spazi» toglie i blocchi di soli spazi.
+5. Premi il pulsante della revisione nell'elenco delle modifiche, o «Claude Code: Fai rivedere il ramo a Claude» nella palette: i problemi arrivano nel riquadro e sotto le righe, e «Correggi» ne manda uno a Claude.
+6. Cerca nell'elenco delle chat una parola che c'è nel testo di una chat ma non nel suo titolo: la chat compare, con le parole sotto il titolo.
+7. ⌘; scrive `/btw ` nel campo: fai una domanda. La risposta arriva nel riquadro, e la chat non cambia.
+8. Chiedi a Claude di usare un subagente: il riquadro «In sottofondo» lo mostra col suo passo, e lo stop lo ferma. Chiedigli di avviare un server di sviluppo in sottofondo: il comando resta nel riquadro finché gira.
+9. Menu dell'account › «Personalizza Claude…»: i server MCP col loro stato; aggiungi la regola `Bash(npm run test:*)` locale e controlla `.claude/settings.local.json`; toglila; apri `CLAUDE.md`.
+10. Nella vista Git, col tasto destro su un file cambiato, «Aggiungi a Claude».
+11. Il pulsante accanto all'intestazione del pannello sposta la chat in una scheda; riapri il pannello: dice dov'è la chat, e «Riporta qui» la riporta.
 
 ## Fonti
 

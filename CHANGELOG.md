@@ -32,10 +32,15 @@ the version comes out the section gets its date and the marks go.*
   it in a window of its own and closing it (asked first; the branch
   stays). Source Control lists the worktrees too, and makes, opens and
   removes them; "Git: New Worktree…" is in the command palette.
-- **A better review of the changes** (to do): accept and reject by block;
-  "viewed" for each file, as on GitHub; the changes of each turn under the
-  answer; whitespace hidden on request; "Ask Claude to review", with the
-  problems under their lines.
+- **A better review of the changes** (done): Accept and Reject on each
+  block of a change, beside its comment: rejecting puts back only its
+  lines. A Viewed box on each changed file, as on GitHub, which clears
+  when Claude changes the file again. Under each answer, the files that
+  turn changed with their lines, a click away from what the turn did.
+  Ignore Spaces in the tab of a change. "Ask Claude to review" its
+  changes, or the whole branch from the palette: each problem comes under
+  its line, with its weight (important, there before, a detail), and in a
+  card with Fix and Fix All.
 - **The new adapter, 0.113** (done): a command's output fills its row
   while it runs; the next message Claude suggests shows in grey in the
   empty box, and Tab or → writes it there (a switch in Settings turns it
@@ -43,18 +48,27 @@ the version comes out the section gets its date and the marks go.*
   it in the box to change and send again, from that point, in a copy of
   the chat; an error says what happened, such as a model that needs usage
   credits; `/plugin` is in the `/` menu. Each model's reasoning levels come
-  from the adapter. Subagents shown apart come with "What runs in the
+  from the adapter. Subagents show apart, in "What runs in the
   background".
-- **Search in chats** (to do), in their text and not only their titles.
-- **A side question** (to do): ⌘; or `/btw` reads the chat, and the answer
-  does not go into it.
-- **What runs in the background** (to do): subagents, long commands and
-  scheduled tasks in one list, with a stop.
-- **Customize** (to do): MCP servers with their state and "Reconnect",
-  permission rules, `CLAUDE.md`, hooks.
-- **"Add to Claude" from Source Control** (to do), with a right click on a
+- **Search in chats** (done), in what you wrote and what Claude answered,
+  not only in the titles: the words found show under the title. A chat's
+  words are taken out of Claude Code's file once and kept until it goes
+  on, so a search is quick even among hundreds of megabytes of chats.
+- **A side question** (done): ⌘; or `/btw`, and Claude answers from the
+  chat in a card over the box; neither the question nor the answer goes
+  into the chat.
+- **What runs in the background** (done): Claude's subagents, each with
+  the step it is at and a stop, and the commands sent to the background,
+  until they end, in one card. Claude Code's scheduled tasks stay rows of
+  the chat: the adapter gives Keel no way to follow them.
+- **Customize Claude** (done), in a tab: the MCP servers with their state,
+  Reconnect, Turn On and Turn Off; the permission rules (allow, ask, deny)
+  of Claude Code's settings, yours, the project's and the local ones, to
+  add and take out; `CLAUDE.md`, to open or start; the hooks.
+- **"Add to Claude" from Source Control** (done), with a right click on a
   changed file.
-- **A chat in an editor tab** (to do), beside the code.
+- **A chat in an editor tab** (done), beside the code, and back in the
+  panel.
 
 ### The project's page
 
