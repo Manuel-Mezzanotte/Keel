@@ -8,6 +8,7 @@ mod agent_panel;
 mod agent_review;
 mod agent_session;
 mod agent_view;
+mod background;
 mod blame;
 mod blame_card;
 mod bookmarks;

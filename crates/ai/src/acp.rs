@@ -323,6 +323,9 @@ impl Agent {
         if suggestions {
             capabilities["session"] = json!({ "promptSuggestions": {} });
         }
+        // Subagents in sessions of their own, announced with
+        // `subagent_update`: they show apart, and each can be stopped.
+        capabilities["subagents"] = json!({});
         self.request(
             "initialize",
             json!({

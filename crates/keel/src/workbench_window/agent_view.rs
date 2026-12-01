@@ -773,6 +773,7 @@ impl Workbench {
             .child(body)
             .children(self.render_agent_plan(colors))
             .children(self.render_side_question(colors, cx))
+            .children(self.render_background(colors, cx))
             .children(self.render_agent_findings(colors, cx))
             .children(self.render_agent_changes(colors, cx))
             .children(
@@ -2392,7 +2393,9 @@ fn render_tool_content(
         }
         // A command's terminal: its last lines, which move while it runs,
         // and its exit code when it failed.
-        ToolContent::Terminal { output, exit_code } => {
+        ToolContent::Terminal {
+            output, exit_code, ..
+        } => {
             let lines: Vec<&str> = output
                 .lines()
                 .filter(|line| !line.trim().is_empty())

@@ -21,6 +21,9 @@ pub enum ToolContent {
     Terminal {
         output: String,
         exit_code: Option<i64>,
+        /// It ended: a command sent to the background ends after its call,
+        /// with no code.
+        ended: bool,
     },
 }
 
@@ -127,6 +130,7 @@ fn parse_content(items: &Value) -> Vec<ToolContent> {
             "terminal" => Some(ToolContent::Terminal {
                 output: String::new(),
                 exit_code: None,
+                ended: false,
             }),
             _ => None,
         })
@@ -153,9 +157,14 @@ fn apply_terminal_meta(tool: &mut ToolCall, meta: &Value) {
         tool.content.push(ToolContent::Terminal {
             output: String::new(),
             exit_code: None,
+            ended: false,
         });
     }
-    let Some(ToolContent::Terminal { output, exit_code }) = tool
+    let Some(ToolContent::Terminal {
+        output,
+        exit_code,
+        ended,
+    }) = tool
         .content
         .iter_mut()
         .find(|content| matches!(content, ToolContent::Terminal { .. }))
@@ -177,6 +186,17 @@ fn apply_terminal_meta(tool: &mut ToolCall, meta: &Value) {
     }
     if exit.is_object() {
         *exit_code = exit["exit_code"].as_i64();
+        *ended = true;
+    }
+}
+
+impl ToolCall {
+    /// Its command's terminal is open: still running, in the background
+    /// once the call itself ended.
+    pub fn terminal_open(&self) -> bool {
+        self.content
+            .iter()
+            .any(|content| matches!(content, ToolContent::Terminal { ended: false, .. }))
     }
 }
 
@@ -293,17 +313,25 @@ impl Thread {
                 if update["content"].is_array() {
                     // New content keeps what the command printed so far.
                     let printed = tool.content.iter().find_map(|content| match content {
-                        ToolContent::Terminal { output, exit_code } => {
-                            Some((output.clone(), *exit_code))
-                        }
+                        ToolContent::Terminal {
+                            output,
+                            exit_code,
+                            ended,
+                        } => Some((output.clone(), *exit_code, *ended)),
                         _ => None,
                     });
                     tool.content = parse_content(&update["content"]);
-                    if let Some((printed, code)) = printed {
+                    if let Some((printed, code, over)) = printed {
                         for content in &mut tool.content {
-                            if let ToolContent::Terminal { output, exit_code } = content {
+                            if let ToolContent::Terminal {
+                                output,
+                                exit_code,
+                                ended,
+                            } = content
+                            {
                                 *output = printed.clone();
                                 *exit_code = code;
+                                *ended = over;
                             }
                         }
                     }
@@ -416,7 +444,11 @@ mod tests {
             "_meta": { "terminal_info": { "terminal_id": "t1" } } }),
         );
         let printed = |thread: &Thread| match &thread.tool("t1").unwrap().content[..] {
-            [ToolContent::Terminal { output, exit_code }] => (output.clone(), *exit_code),
+            [
+                ToolContent::Terminal {
+                    output, exit_code, ..
+                },
+            ] => (output.clone(), *exit_code),
             other => panic!("{other:?}"),
         };
         assert_eq!(printed(&thread), (String::new(), None));

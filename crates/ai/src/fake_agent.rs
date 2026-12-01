@@ -8,6 +8,12 @@
 //! - any other prompt is answered with "You said: <text>";
 //! - a request of review (it speaks of a `keel-review` block) is answered
 //!   with two problems in `prices.ts`, in that block;
+//! - `agent <title>`, for a client that takes subagents in sessions of
+//!   their own (`subagents`), runs a subagent: announced on the session
+//!   with `subagent_update`, a step in its own session, then idle; one
+//!   titled `wait…` works until its session is cancelled;
+//! - `bg` starts a command in the background: its terminal stays open
+//!   after the call ends, until `end bg` exits it;
 //! - a prompt with `wait` waits until `session/cancel`;
 //! - `pwd` answers with the folder the session works in;
 //! - `plan` asks "Ready to code?" with a plan, as Claude Code leaving Plan
@@ -51,6 +57,11 @@ struct Fake {
     /// Turns of "wait" running until their session is cancelled, by
     /// session: other sessions go on meanwhile.
     waiting: Vec<(String, Value)>,
+    /// The client takes subagents in sessions of their own.
+    subagents: bool,
+    /// Subagents at work until their session is cancelled: the subagent's
+    /// session, its parent's, and the parent's turn.
+    working_agents: Vec<(String, String, Value)>,
 }
 
 impl Fake {
@@ -126,6 +137,77 @@ impl Fake {
             })
             .collect();
         let words: Vec<&str> = text.split_whitespace().collect();
+        if words.first() == Some(&"agent") && self.subagents {
+            let title = words[1..].join(" ");
+            let child = format!("{session}-agent-{}", self.next_id);
+            self.next_id += 1;
+            self.update(
+                &session,
+                json!({ "sessionUpdate": "tool_call", "toolCallId": "agent-1",
+                "kind": "think", "title": format!("Agent: {title}"), "status": "in_progress" }),
+            );
+            self.update(
+                &session,
+                json!({ "sessionUpdate": "subagent_update", "sessionId": child,
+                "title": title, "description": "Looks at the prices",
+                "capabilities": { "cancel": {} }, "state": { "state": "running" } }),
+            );
+            self.update(
+                &child,
+                json!({ "sessionUpdate": "tool_call", "toolCallId": "child-read",
+                "kind": "read", "title": "Read prices.ts", "status": "completed" }),
+            );
+            if title.starts_with("wait") {
+                self.working_agents.push((child, session, id));
+                return;
+            }
+            self.update(
+                &session,
+                json!({ "sessionUpdate": "subagent_update", "sessionId": child,
+                "state": { "state": "idle", "stopReason": "end_turn" } }),
+            );
+            self.update(
+                &session,
+                json!({ "sessionUpdate": "tool_call_update", "toolCallId": "agent-1",
+                "status": "completed" }),
+            );
+            self.text(&session, "agent_message_chunk", "The subagent is done.");
+            self.send(
+                json!({ "jsonrpc": "2.0", "id": id, "result": { "stopReason": "end_turn" } }),
+            );
+            return;
+        }
+        if text.trim() == "bg" {
+            self.update(
+                &session,
+                json!({ "sessionUpdate": "tool_call", "toolCallId": "bg-1",
+                "kind": "execute", "title": "npm run dev", "status": "in_progress",
+                "content": [{ "type": "terminal", "terminalId": "bg-1" }],
+                "_meta": { "terminal_info": { "terminal_id": "bg-1" } } }),
+            );
+            // Detached: the call ends, its terminal stays open.
+            self.update(&session, json!({ "sessionUpdate": "tool_call_update", "toolCallId": "bg-1",
+                "status": "completed",
+                "_meta": { "terminal_output_delta": { "terminal_id": "bg-1", "data": "ready on :3000\n" } } }));
+            self.text(
+                &session,
+                "agent_message_chunk",
+                "It runs in the background.",
+            );
+            self.send(
+                json!({ "jsonrpc": "2.0", "id": id, "result": { "stopReason": "end_turn" } }),
+            );
+            return;
+        }
+        if text.trim() == "end bg" {
+            self.update(&session, json!({ "sessionUpdate": "tool_call_update", "toolCallId": "bg-1",
+                "_meta": { "terminal_exit": { "terminal_id": "bg-1", "exit_code": null, "signal": null } } }));
+            self.text(&session, "agent_message_chunk", "Stopped.");
+            self.send(
+                json!({ "jsonrpc": "2.0", "id": id, "result": { "stopReason": "end_turn" } }),
+            );
+            return;
+        }
         let reply = if words.first() == Some(&"wait") {
             // Until the client cancels this session; the others go on.
             self.waiting.push((session, id));
@@ -281,6 +363,26 @@ impl Fake {
         // A cancel ends the turns of its session that wait.
         if method == "session/cancel" {
             let session = message["params"]["sessionId"].clone();
+            // A subagent stopped: idle on its parent, whose turn ends.
+            let (stopped, going): (Vec<_>, Vec<_>) = std::mem::take(&mut self.working_agents)
+                .into_iter()
+                .partition(|(child, _, _)| json!(child) == session);
+            self.working_agents = going;
+            for (child, parent, id) in stopped {
+                self.update(
+                    &parent,
+                    json!({ "sessionUpdate": "subagent_update", "sessionId": child,
+                    "state": { "state": "idle", "stopReason": "cancelled" } }),
+                );
+                self.update(
+                    &parent,
+                    json!({ "sessionUpdate": "tool_call_update",
+                    "toolCallId": "agent-1", "status": "failed" }),
+                );
+                self.send(
+                    json!({ "jsonrpc": "2.0", "id": id, "result": { "stopReason": "end_turn" } }),
+                );
+            }
             let (cancelled, going): (Vec<_>, Vec<_>) = std::mem::take(&mut self.waiting)
                 .into_iter()
                 .partition(|(waiting, _)| json!(waiting) == session);
@@ -300,6 +402,7 @@ impl Fake {
             "initialize" => {
                 self.suggests =
                     !params["clientCapabilities"]["session"]["promptSuggestions"].is_null();
+                self.subagents = params["clientCapabilities"]["subagents"].is_object();
                 self.send(json!({ "jsonrpc": "2.0", "method": "auth/status_update", "params": {
                     "state": "authenticated", "accounts": [{ "label": "Claude Pro", "active": true,
                     "email": "fake@example.com", "_meta": { "claudeCode": { "kind": "account" } } }] } }));
@@ -481,6 +584,8 @@ fn run(input: io::PipeReader, out: io::PipeWriter) {
         titles: Vec::new(),
         suggests: false,
         waiting: Vec::new(),
+        subagents: false,
+        working_agents: Vec::new(),
     };
     while let Ok(message) = fake.incoming.recv() {
         fake.handle(message);

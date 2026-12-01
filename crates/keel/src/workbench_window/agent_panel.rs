@@ -274,6 +274,14 @@ pub(super) struct ChatState {
     pub(super) findings: Vec<super::agent_findings::Finding>,
     /// A question on the side of the chat, and its answer.
     pub(super) side: Option<super::side_question::SideQuestion>,
+    /// Claude's subagents in this chat, in sessions of their own.
+    pub(super) subagents: Vec<super::background::Subagent>,
+    /// The commands sent to the background, by tool call, while their
+    /// terminal stays open.
+    pub(super) background_commands: Vec<String>,
+    /// The chat is being read again (`session/load`): what it replays is
+    /// over.
+    pub(super) replaying: bool,
     /// The entry of the message whose turn runs or ran last.
     pub(super) turn: Option<usize>,
     /// The message whose code is to come back, after a second click.
@@ -321,6 +329,9 @@ impl Default for ChatState {
             viewed: Vec::new(),
             findings: Vec::new(),
             side: None,
+            subagents: Vec::new(),
+            background_commands: Vec::new(),
+            replaying: false,
             turn: None,
             rewinding: None,
             worktree: None,
@@ -880,6 +891,11 @@ impl Workbench {
                     cx.notify();
                     return;
                 }
+                // A subagent's own steps.
+                if method == "session/update" && self.subagent_session_update(&params) {
+                    cx.notify();
+                    return;
+                }
                 // What `/usage` answers, in its own session.
                 if method == "session/update"
                     && let Some((usage, text)) = &mut self.agent_panel.usage_session
@@ -907,18 +923,20 @@ impl Workbench {
                 if self.side_question_request(&id, &method, &params) {
                     return;
                 }
-                // A permission, or a file read or written, for its chat.
-                match params["sessionId"]
-                    .as_str()
-                    .filter(|session| self.chat_is_open(session))
-                {
-                    Some(session) => {
-                        let session = session.to_owned();
-                        let _ = self.with_chat(&session, |this| {
-                            this.answer_agent(id, &method, &params, window, cx)
-                        });
-                    }
-                    None => self.answer_agent(id, &method, &params, window, cx),
+                // A permission, or a file read or written, for its chat; a
+                // subagent's, for the chat it works for.
+                let session = params["sessionId"].as_str().unwrap_or_default().to_owned();
+                if self.chat_is_open(&session) {
+                    let _ = self.with_chat(&session, |this| {
+                        this.answer_agent(id, &method, &params, window, cx)
+                    });
+                } else if let Some(chat) = self.chat_of_subagent(&session) {
+                    let _ = self.with_chat_where(
+                        |open| open.opened == chat,
+                        |this| this.answer_agent(id, &method, &params, window, cx),
+                    );
+                } else {
+                    self.answer_agent(id, &method, &params, window, cx);
                 }
             }
             AgentEvent::Exited { stderr } => {
@@ -959,6 +977,12 @@ impl Workbench {
         }
         if update["sessionUpdate"] == "usage_update" {
             self.agent_usage_update(update);
+        }
+        if update["sessionUpdate"] == "subagent_update" {
+            self.subagent_update(update);
+        }
+        if update["sessionUpdate"] == "tool_call_update" {
+            self.track_background_command(update);
         }
         if let Some(mode) = self.agent_panel.thread.mode.clone()
             && update["sessionUpdate"] == "current_mode_update"
@@ -1979,11 +2003,13 @@ impl Workbench {
         self.agent_panel.reset_thread();
         self.note_app_chat(&id);
         self.agent_panel.session = Some(id.clone());
+        self.agent_panel.replaying = true;
         let loaded = agent.load_session(&id, &self.agent_chat_folder());
         cx.spawn_in(window, async move |this, cx| {
             let loaded = loaded.await;
             this.update(cx, |this, cx| {
                 let _ = this.with_chat(&id, |this| {
+                    this.agent_panel.replaying = false;
                     match loaded {
                         Ok(session) => {
                             this.apply_agent_options(&session);
@@ -2931,6 +2957,102 @@ mod tests {
             assert!(view.agent_panel.others.is_empty());
             assert!(view.agent_panel.thread.entries.is_empty());
         });
+    }
+
+    /// What runs in the background: a subagent in its own session, with
+    /// the step it is at and its stop, and a command sent to the
+    /// background until its terminal closes.
+    #[gpui::test]
+    fn what_runs_in_the_background_shows_and_stops(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("booking.ts")).unwrap();
+        std::fs::write(&path, "const price = 90;\n").unwrap();
+        let document = Document::open(&path).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.layout.agent = true;
+            workbench
+        });
+        view.update_in(cx, |view, window, cx| view.open_agent(window, cx));
+        wait_until(cx, "the session", |cx| {
+            view.read_with(cx, |view, _| view.agent_panel.session.is_some())
+        });
+        let card = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+            cx.debug_bounds("agent-background").is_some()
+        };
+
+        // A subagent at work, apart from the chat.
+        send(&view, cx, "agent wait the prices");
+        wait_until(cx, "the subagent's step", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel
+                    .subagents
+                    .first()
+                    .is_some_and(|subagent| subagent.step().is_some())
+            })
+        });
+        let child =
+            view.read_with(cx, |view, _| {
+                let subagent = &view.agent_panel.subagents[0];
+                assert_eq!(subagent.title, "wait the prices");
+                assert_eq!(
+                    subagent.state,
+                    super::super::background::SubagentState::Running
+                );
+                assert!(subagent.can_stop);
+                assert_eq!(subagent.step().as_deref(), Some("Read prices.ts"));
+                // Its steps are its own, not the chat's.
+                assert!(!view.agent_panel.thread.entries.iter().any(
+                    |entry| matches!(entry, Entry::Tool(tool) if tool.title == "Read prices.ts")
+                ));
+                subagent.session.clone()
+            });
+        assert!(card(cx));
+        view.update(cx, |view, cx| view.stop_subagent(&child, cx));
+        wait_until(cx, "the subagent stopped", |cx| {
+            view.read_with(cx, |view, _| {
+                !view.agent_panel.running
+                    && view.agent_panel.subagents[0].state
+                        == super::super::background::SubagentState::Idle(Some("cancelled".into()))
+            })
+        });
+        assert!(!card(cx));
+
+        // A command in the background, until its terminal closes; its stop
+        // asks Claude.
+        send(&view, cx, "bg");
+        wait_until(cx, "the command in the background", |cx| {
+            last_answer(&view, cx).as_deref() == Some("It runs in the background.")
+        });
+        assert_eq!(
+            view.read_with(cx, |view, _| view.agent_panel.background_commands.clone()),
+            ["bg-1"]
+        );
+        assert!(card(cx));
+        view.update_in(cx, |view, window, cx| {
+            view.stop_background_command("bg-1", window, cx)
+        });
+        wait_until(cx, "the request to stop it", |cx| {
+            last_answer(&view, cx).is_some_and(|answer| answer.contains("npm run dev"))
+        });
+        send(&view, cx, "end bg");
+        wait_until(cx, "the command's end", |cx| {
+            view.read_with(cx, |view, _| {
+                view.agent_panel.background_commands.is_empty()
+            })
+        });
+        assert!(!card(cx));
     }
 
     /// A side question: asked in a copy of the chat, answered in its card,
