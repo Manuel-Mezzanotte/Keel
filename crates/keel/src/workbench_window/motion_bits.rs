@@ -10,6 +10,13 @@ use gpui::{Animation, AnimationExt as _, AnyElement, ElementId, Hsla, SharedStri
 use super::look::{Look, settle};
 use super::*;
 
+/// How many times a second an animation that goes round and round redraws
+/// the window: Claude's mark while it works, the spinners, rows on their
+/// way. GPUI would redraw at every frame of the screen, 120 times a second
+/// on a ProMotion Mac, and the whole window with them: 30% of a core for as
+/// long as Claude works. At this pace the movement reads the same.
+pub(super) const REPEAT_FPS: f32 = 12.;
+
 /// A number that rolls in from below when it changes.
 pub(super) fn ticker(name: &str, value: usize, look: Look) -> AnyElement {
     let text = div().relative().child(value.to_string());
@@ -50,7 +57,9 @@ pub(super) fn placeholder_rows(count: usize, color: Hsla, look: Look) -> AnyElem
     }
     rows.with_animation(
         "placeholder-rows",
-        Animation::new(Duration::from_millis(1200)).repeat(),
+        Animation::new(Duration::from_millis(1200))
+            .repeat()
+            .with_max_fps(REPEAT_FPS),
         |rows, delta| {
             // Up and down again, softly.
             let wave = (delta * std::f32::consts::TAU).sin() * 0.5 + 0.5;
@@ -74,4 +83,52 @@ pub(super) fn arriving(row: AnyElement, key: &str, look: Look) -> AnyElement {
             |row, delta| row.left(px((1. - delta) * -14.)).opacity(delta),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui::{Render, TestAppContext};
+
+    use super::*;
+
+    /// A spinner alone in a window.
+    struct Spinning;
+
+    impl Render for Spinning {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(super::super::agent_view::spinner(gpui::white(), true))
+        }
+    }
+
+    #[gpui::test]
+    fn a_spinner_redraws_its_window_a_few_times_a_second(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
+        let (view, cx) = cx.add_window_view(|_, _| Spinning);
+        let asked = Rc::new(Cell::new(0));
+        let _counting = cx.update({
+            let asked = asked.clone();
+            |_, cx| cx.observe(&view, move |_, _| asked.set(asked.get() + 1))
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        // A second, drawn whenever the spinner asks.
+        for _ in 0..100 {
+            cx.executor().advance_clock(Duration::from_millis(10));
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+        }
+        let asked = asked.get();
+        assert!(
+            (10..=14).contains(&asked),
+            "{asked} redraws in a second, at {REPEAT_FPS} a second"
+        );
+    }
 }

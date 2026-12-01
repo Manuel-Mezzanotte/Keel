@@ -730,7 +730,11 @@ fn render_progress(
             .bg(accent)
             .with_animation(
                 "terminal-progress",
-                gpui::Animation::new(std::time::Duration::from_millis(1400)).repeat(),
+                // It slides across: twice the pace of the others, still
+                // far from the screen's.
+                gpui::Animation::new(std::time::Duration::from_millis(1400))
+                    .repeat()
+                    .with_max_fps(super::motion_bits::REPEAT_FPS * 2.),
                 |bar, delta| bar.left(relative(delta * 1.3 - 0.3)),
             )
             .into_any_element(),

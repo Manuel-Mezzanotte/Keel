@@ -2312,7 +2312,9 @@ pub(super) fn spinner(color: Hsla, motion: bool) -> AnyElement {
     }
     icon.with_animation(
         "spinner",
-        Animation::new(std::time::Duration::from_millis(900)).repeat(),
+        Animation::new(std::time::Duration::from_millis(900))
+            .repeat()
+            .with_max_fps(super::motion_bits::REPEAT_FPS),
         |icon, delta| icon.rotate(gpui::radians(delta * std::f32::consts::TAU)),
     )
     .into_any_element()
@@ -2324,7 +2326,9 @@ fn working(text: &'static str, colors: Colors, motion: bool) -> gpui::Div {
     let mark: AnyElement = if motion {
         mark.with_animation(
             "working-mark",
-            Animation::new(std::time::Duration::from_millis(1600)).repeat(),
+            Animation::new(std::time::Duration::from_millis(1600))
+                .repeat()
+                .with_max_fps(super::motion_bits::REPEAT_FPS),
             |mark, delta| {
                 let breath = 0.45 + 0.55 * ((delta * std::f32::consts::TAU).sin() * 0.5 + 0.5);
                 mark.opacity(breath)
