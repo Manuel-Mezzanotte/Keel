@@ -8,10 +8,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyElement, canvas};
+use gpui::{AnyElement, StatefulInteractiveElement as _, canvas};
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::input::{Input, InputEvent, InputState};
-use gpui_component::{Disableable as _, Icon, Selectable as _, Sizable as _};
+use gpui_component::{ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _};
 use gpui_kit_assets::IconName;
 
 use super::shell::Colors;
@@ -72,6 +72,8 @@ pub(super) struct WebPage {
     pub(super) width: PageWidth,
     /// What its console said since it opened, the last lines.
     pub(super) console: Vec<ConsoleLine>,
+    /// The console is open under the page.
+    pub(super) console_open: bool,
     /// "Pick an element" is on.
     pub(super) picking: bool,
     _events: Subscription,
@@ -131,6 +133,7 @@ impl Workbench {
                 },
                 width: PageWidth::Full,
                 console: Vec::new(),
+                console_open: false,
                 picking: false,
                 _events: events,
             },
@@ -213,6 +216,248 @@ impl Workbench {
             web::PageEvent::Pick { .. } => {}
         }
         cx.notify();
+    }
+
+    /// Adds `text` to the message box of Claude, after what is written
+    /// there, and brings the box forward.
+    pub(super) fn add_to_agent_message(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.agent_in_tab() {
+            self.layout.agent = true;
+        }
+        self.agent_panel.view = super::agent_panel::AgentView::Agent;
+        self.ensure_agent(window, cx);
+        let typed = self
+            .agent_panel
+            .input
+            .read(cx)
+            .value()
+            .trim_end()
+            .to_owned();
+        let joined = if typed.is_empty() {
+            text.to_owned()
+        } else {
+            format!("{typed}\n\n{text}")
+        };
+        self.fill_agent_input(joined, window, cx);
+    }
+
+    /// "Show to Claude" on a line of the console: the error, where it came
+    /// from and the page, in the next message.
+    pub(super) fn show_console_line_to_claude(
+        &mut self,
+        uri: &str,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(page) = self.web_pages.get(uri) else {
+            return;
+        };
+        let Some(line) = page.console.get(index).cloned() else {
+            return;
+        };
+        let mut text = self
+            .words(
+                "Questo errore nella console della pagina `{url}`:",
+                "This error in the console of the page `{url}`:",
+            )
+            .replace("{url}", &page.state.url);
+        text.push_str(&format!("\n\n```\n{}\n```", line.text.trim()));
+        if let Some(source) = &line.source {
+            text.push_str(&format!("\n\n{source}"));
+        }
+        self.add_to_agent_message(&text, window, cx);
+    }
+
+    /// The console under the page: its header with the errors and the
+    /// warnings counted, and when open its last lines, an error a click
+    /// away from Claude.
+    fn render_page_console(
+        &self,
+        uri: &str,
+        page: &WebPage,
+        colors: Colors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let (red, orange) = (theme.danger, theme.warning);
+        let errors = page
+            .console
+            .iter()
+            .filter(|line| line.level == web::Level::Error)
+            .count();
+        let warnings = page
+            .console
+            .iter()
+            .filter(|line| line.level == web::Level::Warning)
+            .count();
+        let toggle_uri = uri.to_owned();
+        let clear_uri = uri.to_owned();
+        let open = page.console_open;
+        let header = div()
+            .id(gpui::SharedString::from(format!(
+                "web-console-header-{uri}"
+            )))
+            .debug_selector(|| "web-console".to_owned())
+            .flex_none()
+            .h(px(28.))
+            .px_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .border_t_1()
+            .border_color(colors.border)
+            .text_xs()
+            .cursor_pointer()
+            .hover(|row| row.bg(colors.hover))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(page) = this.web_pages.get_mut(&toggle_uri) {
+                    page.console_open = !page.console_open;
+                }
+                cx.notify();
+            }))
+            .child(
+                Icon::new(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .xsmall()
+                .text_color(colors.faint),
+            )
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.muted)
+                    .child("Console"),
+            )
+            .when(errors > 0, |header| {
+                header.child(div().text_color(red).child(format!(
+                    "{errors} {}",
+                    if errors == 1 {
+                        self.words("errore", "error")
+                    } else {
+                        self.words("errori", "errors")
+                    }
+                )))
+            })
+            .when(warnings > 0, |header| {
+                header.child(div().text_color(orange).child(format!(
+                    "{warnings} {}",
+                    if warnings == 1 {
+                        self.words("avviso", "warning")
+                    } else {
+                        self.words("avvisi", "warnings")
+                    }
+                )))
+            })
+            .child(div().flex_1())
+            .when(!page.console.is_empty(), |header| {
+                header.child(
+                    Button::new(gpui::SharedString::from(format!("web-console-clear-{uri}")))
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::new(IconName::Eraser))
+                        .tooltip(self.words("Svuota la console", "Clear the Console"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            if let Some(page) = this.web_pages.get_mut(&clear_uri) {
+                                page.console.clear();
+                            }
+                            cx.notify();
+                        })),
+                )
+            });
+        let mut lines = div()
+            .id(gpui::SharedString::from(format!("web-console-lines-{uri}")))
+            .flex_none()
+            .max_h(px(180.))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .font_family(cx.theme().mono_font_family.clone())
+            .text_xs();
+        if page.console.is_empty() {
+            lines = lines.child(
+                div()
+                    .px_3()
+                    .py_1()
+                    .text_color(colors.faint)
+                    .child(self.words(
+                        "La console della pagina è vuota.",
+                        "The page's console is empty.",
+                    )),
+            );
+        }
+        for (index, line) in page.console.iter().enumerate() {
+            let (color, background) = match line.level {
+                web::Level::Error => (red, Some(red.opacity(0.08))),
+                web::Level::Warning => (orange, Some(orange.opacity(0.08))),
+                web::Level::Debug => (colors.faint, None),
+                _ => (colors.text, None),
+            };
+            let first = line.text.lines().next().unwrap_or_default().to_owned();
+            let whole = match &line.source {
+                Some(source) => format!("{}\n{source}", line.text),
+                None => line.text.clone(),
+            };
+            let shown_uri = uri.to_owned();
+            lines = lines.child(
+                div()
+                    .id(("web-console-line", index))
+                    .debug_selector(move || format!("web-console-line-{index}"))
+                    .min_h(px(22.))
+                    .px_3()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(colors.border.opacity(0.5))
+                    .when_some(background, |row, background| row.bg(background))
+                    .tooltip(move |window, cx| {
+                        gpui_component::tooltip::Tooltip::new(whole.clone()).build(window, cx)
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(color)
+                            .child(first),
+                    )
+                    .children(line.source.as_ref().map(|source| {
+                        div()
+                            .flex_none()
+                            .max_w(px(220.))
+                            .truncate()
+                            .text_color(colors.faint)
+                            .child(source.rsplit('/').next().unwrap_or(source).to_owned())
+                    }))
+                    .when(line.level == web::Level::Error, |row| {
+                        row.child(
+                            Button::new(("web-console-claude", index))
+                                .ghost()
+                                .xsmall()
+                                .label(self.words("Mostra a Claude", "Show to Claude"))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.show_console_line_to_claude(&shown_uri, index, window, cx)
+                                })),
+                        )
+                    }),
+            );
+        }
+        div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .child(header)
+            .when(open, |console| console.child(lines))
+            .into_any_element()
     }
 
     /// The address typed in the bar, opened.
@@ -527,6 +772,7 @@ impl Workbench {
                     .debug_selector(|| "web-page-room".to_owned())
                     .child(room),
             )
+            .child(self.render_page_console(uri, page, colors, cx))
             .into_any_element()
     }
 
@@ -584,6 +830,107 @@ mod tests {
             view.close_document_tabs(&uri, window, cx);
             assert!(view.web_pages.is_empty());
             assert!(!view.documents.contains_key(&uri));
+        });
+    }
+}
+
+#[cfg(test)]
+mod console_tests {
+    use gpui::TestAppContext;
+
+    use super::super::tests::test_settings;
+    use super::*;
+
+    /// The page's console: its lines kept, the last 500, drawn when open,
+    /// and an error goes to Claude's message box with where it came from.
+    #[gpui::test]
+    fn the_page_console_keeps_its_lines_and_shows_an_error_to_claude(cx: &mut TestAppContext) {
+        // The fake agent starts on a thread of its own.
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            init(cx);
+        });
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(None, test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench
+        });
+        view.update_in(cx, |view, window, cx| {
+            view.open_web_page("localhost:5199", window, cx)
+        });
+        let uri = view.read_with(cx, |view, _| view.web_pages.keys().next().unwrap().clone());
+        let line = |level: web::Level, text: &str, source: Option<&str>| web::PageEvent::Console {
+            level,
+            text: text.to_owned(),
+            source: source.map(str::to_owned),
+        };
+        view.update_in(cx, |view, window, cx| {
+            view.web_page_event(&uri, line(web::Level::Log, "ready", None), window, cx);
+            view.web_page_event(
+                &uri,
+                line(web::Level::Warning, "slow image", None),
+                window,
+                cx,
+            );
+            view.web_page_event(
+                &uri,
+                line(
+                    web::Level::Error,
+                    "TypeError: price is undefined\n@http://localhost:5199/app.js:12:5",
+                    Some("http://localhost:5199/app.js:12:5"),
+                ),
+                window,
+                cx,
+            );
+            view.web_pages.get_mut(&uri).unwrap().console_open = true;
+            cx.notify();
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert!(cx.debug_bounds("web-console").is_some());
+        assert!(cx.debug_bounds("web-console-line-2").is_some());
+
+        // The error, in the message box, after what was written there.
+        view.update_in(cx, |view, window, cx| {
+            view.agent_panel
+                .input
+                .update(cx, |input, cx| input.set_value("Perché?", window, cx));
+            view.show_console_line_to_claude(&uri, 2, window, cx);
+        });
+        let message = view.read_with(cx, |view, cx| {
+            view.agent_panel.input.read(cx).value().to_string()
+        });
+        assert!(message.starts_with("Perché?\n\n"), "{message}");
+        assert!(message.contains("`http://localhost:5199`"), "{message}");
+        assert!(
+            message.contains("TypeError: price is undefined"),
+            "{message}"
+        );
+        assert!(
+            message.ends_with("http://localhost:5199/app.js:12:5"),
+            "{message}"
+        );
+
+        // Only its last lines are kept.
+        view.update_in(cx, |view, window, cx| {
+            for index in 0..CONSOLE_LINES + 20 {
+                view.web_page_event(
+                    &uri,
+                    line(web::Level::Log, &format!("line {index}"), None),
+                    window,
+                    cx,
+                );
+            }
+        });
+        view.read_with(cx, |view, _| {
+            let console = &view.web_pages[&uri].console;
+            assert_eq!(console.len(), CONSOLE_LINES);
+            assert_eq!(
+                console.last().unwrap().text,
+                format!("line {}", CONSOLE_LINES + 19)
+            );
         });
     }
 }
