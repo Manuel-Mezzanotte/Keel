@@ -72,13 +72,18 @@ the version comes out the section gets its date and the marks go.*
 
 ### The project's page
 
-- **Pick an element** (to do): ⌘⇧S, a click on a piece of the page, and the
-  message to Claude gets its selector, HTML, CSS and a picture of it alone;
-  with Shift, several elements.
-- **The page's console** (to do): logs, warnings and JavaScript errors at
-  the bottom of the tab, with "Show to Claude".
-- **Dev servers from `.claude/launch.json`** (to do): started and stopped
-  from the page's bar, which opens when the port answers.
+- **Pick an element** (done): ⌘⇧S or the bar's button, a click on a piece
+  of the page, and the message to Claude gets its selector, HTML, the CSS
+  it really has and a picture of it alone; with Shift, several elements;
+  Esc stops.
+- **The page's console** (done): logs, warnings and JavaScript errors at
+  the bottom of the tab, the errors and warnings counted in its header,
+  with "Show to Claude" on each error.
+- **Dev servers from `.claude/launch.json`** (done): started and stopped
+  from the Server menu in the page's bar, or from the palette, each in a
+  terminal of its own; the page opens when the port answers. A server that
+  stops by itself keeps its terminal, with what it said, and starts there
+  again; one that already answers only gets its page.
 
 ### Your own style
 

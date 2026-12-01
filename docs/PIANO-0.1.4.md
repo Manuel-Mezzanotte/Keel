@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre, la 4 il 1° dicembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre, la 4 e la 5 il 1° dicembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -548,6 +548,57 @@ Lo stile non pesa: stessa memoria, stessi tempi, un processo solo. Queste misure
 9. Menu dell'account › «Personalizza Claude…»: i server MCP col loro stato; aggiungi la regola `Bash(npm run test:*)` locale e controlla `.claude/settings.local.json`; toglila; apri `CLAUDE.md`.
 10. Nella vista Git, col tasto destro su un file cambiato, «Aggiungi a Claude».
 11. Il pulsante accanto all'intestazione del pannello sposta la chat in una scheda; riapri il pannello: dice dov'è la chat, e «Riporta qui» la riporta.
+
+### Sottofase 5 — La pagina del progetto (1° dicembre)
+
+**Fatto**, in commit piccoli su `develop`:
+- **Lo script di Keel nella pagina** (`dc8ce65`): Keel mette nella pagina, prima dei suoi script e solo nella cornice principale, un piccolo script (`crates/web/src/page.js`) che gli parla con i messaggi di WebKit. Non serve nessuna estensione.
+- **La console della pagina** (`275826f`), in fondo alla scheda:
+  - chiusa, la sua testata conta errori e avvisi;
+  - aperta, mostra le ultime 500 righe, gli errori in rosso con il punto da cui vengono;
+  - «Mostra a Claude» su ogni errore lo scrive nel campo di Claude, con l'indirizzo della pagina;
+  - prende anche gli errori che la pagina non ha preso e le promesse rifiutate.
+- **Scegli un elemento** (`2a719ba`), con ⌘⇧S (nella pagina, o con la scheda della pagina davanti) o con il pulsante nella barra:
+  - un riquadro arancione segue il mouse;
+  - il clic manda nel campo di Claude il selettore, l'HTML (fino a 3000 caratteri) e il CSS che conta, e tra gli allegati un'immagine solo di quell'elemento;
+  - con Maiusc se ne scelgono altri, Esc smette.
+- **I server di sviluppo** (`c0eeafa`), dal menu «Server» nella barra della pagina o dal comando «Anteprima: Avvia o ferma un server di sviluppo»:
+  - Keel legge `.claude/launch.json`: nome, `runtimeExecutable`, `runtimeArgs`, `port`, `url`, `cwd`, `env`;
+  - ogni server parte in un terminale suo, col suo nome, al prompt della shell dell'utente, così trova `pnpm` nel suo PATH;
+  - Keel bussa alla porta, su IPv4 e su IPv6 (Vite a volte ascolta solo `::1`), e quando risponde apre la pagina nella scheda da cui è partito, o in una nuova;
+  - «Ferma» chiude il terminale, e con la shell se ne va il server;
+  - un server che si ferma da solo (porta occupata, un errore) lo dice nella barra di stato con il suo codice di uscita e tiene il suo terminale, dove riparte;
+  - uno che risponde già apre solo la pagina, e una voce con solo `url` apre la pagina.
+- **Una correzione trovata con le foto** (`12101b7`): l'apertura del menu arrivava a Keel dentro l'evento che lo apriva, mentre la finestra poteva essere già occupata; ora arriva subito dopo.
+
+**Diverso dal piano:**
+- **La pagina si fa da parte per il menu.** La pagina è una vista di macOS sopra la finestra di Keel, e un menu disegnato da Keel sotto la barra finirebbe dietro di lei. Mentre il menu «Server» è aperto la pagina si nasconde, come già faceva con i dialoghi.
+- **⌘⇧S è anche «Salva con nome».** Su una scheda di pagina, che non è un file, fa partire la scelta; dentro la pagina lo prende lo script, prima della pagina.
+- **Il CSS «che ha davvero»** è quello calcolato dal browser, ma solo le proprietà che dicono qualcosa (una trentina: misure, spazi, colori, caratteri, flex e grid) e senza i valori di serie. Tutto il CSS calcolato di un elemento sono centinaia di righe.
+- **In più:** il server che si ferma da solo riparte nel suo terminale, invece di aprirne un altro.
+
+**Controlli:**
+- 671 test, tutti verdi; clippy pulito, anche con la feature delle foto;
+- i test nuovi:
+  - i messaggi della pagina letti da `crates/web`;
+  - la console che tiene le sue righe e manda un errore a Claude;
+  - gli elementi scelti che entrano nel messaggio;
+  - `.claude/launch.json` letto, la riga di comando con le virgolette giuste, la porta che risponde;
+  - un server vero (`python3 -m http.server`) avviato da `launch.json`: il terminale col suo nome, la pagina che si apre quando la porta risponde, «Ferma» che chiude anche il server;
+  - un server che si ferma da solo e riparte nello stesso terminale;
+  - il menu «Server» che fa nascondere la pagina finché è aperto;
+- la prova con WebKit vero, a parte (`KEEL_WEBKIT_TEST=1 cargo test -p web --test webkit`): la console, un errore con il suo messaggio, un elemento scelto con il suo CSS, la sua foto, ⌘⇧S, Maiusc ed Esc;
+- le foto di `scripts/snapshots.sh` (`0c3cae2`): `web-page` (la barra col pulsante «Server», la console aperta con un errore e un avviso) e `web-servers` (il menu aperto). WebKit non entra nelle foto: lo spazio della pagina resta vuoto.
+
+**Le tue prove a mano** (a versione finita):
+1. Accendi il sito e apri la sua pagina (palette › «Anteprima: Apri la pagina del progetto»). Premi ⌘⇧S e passa sopra la pagina: il riquadro arancione segue il mouse. Un clic su un pulsante: nel campo di Claude arrivano selettore, HTML e CSS, e tra gli allegati l'immagine del pulsante.
+2. Di nuovo, con Maiusc: scegli tre elementi, poi Esc.
+3. Fai scrivere un errore alla pagina (per esempio `console.error("prova")` dalla finestra di ispezione): la testata «Console» lo conta; aprila e premi «Mostra a Claude».
+4. Su Keel stesso, menu «Server» della barra › «Avvia site»: si apre il terminale «site» con `pnpm -C ../KeelSite dev`, e la pagina va su `localhost:5199` quando risponde. Mentre il menu è aperto la pagina sparisce, e torna quando si chiude.
+5. «Ferma site»: il terminale si chiude, e ricaricando la pagina il sito non risponde più.
+6. Dalla palette, «Anteprima: Avvia o ferma un server di sviluppo» › «site» lo avvia; di nuovo, lo ferma.
+7. Con il sito già acceso a mano sulla 5199, «Avvia site» apre solo la pagina, senza un terminale nuovo.
+8. Passa sopra i pulsanti della barra della pagina: i loro suggerimenti si devono leggere, anche dove scendono sopra la pagina.
 
 ## Fonti
 

@@ -75,13 +75,18 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
 
 ### La pagina del progetto
 
-- **Scegli un elemento** (da fare): ⌘⇧S, un clic su un pezzo della pagina,
-  e nel messaggio a Claude entrano il suo selettore, l'HTML, il CSS e
-  un'immagine solo di lui; con Maiusc più elementi.
-- **La console della pagina** (da fare): log, avvisi ed errori JavaScript in
-  fondo alla scheda, con «Mostra a Claude».
-- **I server di sviluppo da `.claude/launch.json`** (da fare): si avviano e
-  si fermano dalla barra della pagina, che si apre quando la porta risponde.
+- **Scegli un elemento** (fatto): ⌘⇧S o il pulsante della barra, un clic su
+  un pezzo della pagina, e nel messaggio a Claude entrano il suo selettore,
+  l'HTML, il CSS che ha davvero e un'immagine solo di lui; con Maiusc più
+  elementi; Esc smette.
+- **La console della pagina** (fatto): log, avvisi ed errori JavaScript in
+  fondo alla scheda, con errori e avvisi contati nella sua testata e
+  «Mostra a Claude» su ogni errore.
+- **I server di sviluppo da `.claude/launch.json`** (fatto): si avviano e si
+  fermano dal menu «Server» nella barra della pagina, o dalla palette,
+  ognuno in un terminale suo; la pagina si apre quando la porta risponde.
+  Un server che si ferma da solo tiene il suo terminale, con quello che ha
+  detto, e riparte lì; uno che risponde già apre solo la pagina.
 
 ### Lo stile personale
 
