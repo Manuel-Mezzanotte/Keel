@@ -535,7 +535,29 @@ fn shots() -> Vec<Shot> {
             workbench.agent_panel.show_chats = true;
             cx.notify();
         }));
+        // Found in what was said, not only in the titles: the project's
+        // real chats, read and searched away from the interface.
+        shots.push(shot(
+            name("claude-chats-search"),
+            |workbench, window, cx| {
+                workbench
+                    .agent_panel
+                    .chat_filter
+                    .update(cx, |field, cx| field.set_value("GPUI", window, cx));
+                workbench.chat_filter_changed(cx);
+                cx.notify();
+            },
+        ));
+        // The chats' words read for the first time take a moment more.
+        shots.push(shot(name("claude-chats-search-found"), |_, _, cx| {
+            cx.notify();
+        }));
         shots.push(shot(name("claude-chat"), move |workbench, window, cx| {
+            workbench
+                .agent_panel
+                .chat_filter
+                .update(cx, |field, cx| field.set_value("", window, cx));
+            workbench.chat_filter_changed(cx);
             workbench.agent_panel.show_chats = false;
             if round == 0 {
                 workbench.agent_panel.fake = true;
@@ -673,6 +695,80 @@ fn shots() -> Vec<Shot> {
             });
             workbench.send_to_agent(window, cx);
         }));
+        // The edit asked again, with the editor in front: the Esc before
+        // each picture stops Claude only from its message box. Allowed in
+        // the next picture: under the answer, what the turn changed; in the
+        // list, the file with its Viewed box and the button of the review.
+        shots.push(shot(
+            name("claude-turn-changes"),
+            |workbench, window, cx| {
+                window.clear_notifications(cx);
+                let file = paths::data_dir().join("prezzi.ts");
+                let _ = std::fs::write(&file, "const price = 90;\n");
+                say(
+                    workbench,
+                    &format!("edit {} 90 95", file.display()),
+                    window,
+                    cx,
+                );
+                if let Some(pane) = workbench.panes.get(workbench.active) {
+                    pane.editor
+                        .update(cx, |editor, cx| editor.focus(window, cx));
+                }
+            },
+        ));
+        shots.push(shot(
+            name("claude-turn-changes-allowed"),
+            |workbench, window, cx| {
+                window.clear_notifications(cx);
+                if !workbench.agent_panel.permissions.is_empty() {
+                    workbench.answer_permission(0, "allow", cx);
+                }
+            },
+        ));
+        // Claude reviews its change: the problems in their card.
+        shots.push(shot(name("claude-findings"), |workbench, window, cx| {
+            window.clear_notifications(cx);
+            workbench.ask_claude_review(window, cx);
+        }));
+        // A question on the side: its card, the chat as it was.
+        shots.push(shot(
+            name("claude-side-question"),
+            |workbench, window, cx| {
+                window.clear_notifications(cx);
+                say(workbench, "/btw Perché 95 e non 99?", window, cx);
+            },
+        ));
+        // A command in the background and a subagent at work.
+        shots.push(shot(name("claude-background"), |workbench, window, cx| {
+            window.clear_notifications(cx);
+            workbench.close_side_question(cx);
+            workbench.clear_findings(cx);
+            say(workbench, "bg", window, cx);
+            say(
+                workbench,
+                "agent wait Controlla i prezzi di agosto",
+                window,
+                cx,
+            );
+        }));
+        shots.push(shot(
+            name("after-claude-background"),
+            |workbench, window, cx| {
+                window.clear_notifications(cx);
+                let working: Vec<String> = workbench
+                    .agent_panel
+                    .subagents
+                    .iter()
+                    .map(|subagent| subagent.session.clone())
+                    .collect();
+                for session in working {
+                    workbench.stop_subagent(&session, cx);
+                }
+                workbench.agent_panel.background_commands.clear();
+                workbench.accept_all_agent_changes(window, cx);
+            },
+        ));
         // A chat of another project, open here: the folder Claude works in.
         shots.push(shot(name("claude-elsewhere"), |workbench, window, cx| {
             window.clear_notifications(cx);
@@ -814,6 +910,22 @@ fn shots() -> Vec<Shot> {
                 workbench.close_chat(opened, window, cx);
             }
             cx.notify();
+        }));
+        // "Customize Claude": the servers as /mcp lists them, the rules,
+        // CLAUDE.md and the hooks (read, never written, here).
+        shots.push(shot(name("claude-customize"), |workbench, window, cx| {
+            window.clear_notifications(cx);
+            workbench.open_customize(window, cx);
+        }));
+        // The chat in a tab, beside the code.
+        shots.push(shot(name("claude-tab"), |workbench, window, cx| {
+            workbench.open_agent_in_tab(window, cx);
+        }));
+        shots.push(shot(name("after-claude-tab"), |workbench, window, cx| {
+            workbench.agent_back_to_panel(window, cx);
+            let page = settings_view::PageKind::Customize.uri().to_owned();
+            workbench.close_document_tabs(&page, window, cx);
+            workbench.documents.remove(&page);
         }));
         // Logged out: the ways in, in place of the chat.
         if round == 1 {
