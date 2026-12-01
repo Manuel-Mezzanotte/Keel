@@ -553,16 +553,20 @@ impl Workbench {
                 menu
             })
             // The page is drawn over the window: it gives way to the menu.
+            // After the event that opened or closed it, which may come
+            // while the window is busy.
             .on_open_change(move |open, _, cx| {
-                let open = *open;
-                workbench
-                    .update(cx, |this, cx| {
-                        if let Some(page) = this.web_pages.get_mut(&shown) {
-                            page.covered = open;
-                        }
-                        cx.notify();
-                    })
-                    .ok();
+                let (open, workbench, shown) = (*open, workbench.clone(), shown.clone());
+                cx.defer(move |cx| {
+                    workbench
+                        .update(cx, |this, cx| {
+                            if let Some(page) = this.web_pages.get_mut(&shown) {
+                                page.covered = open;
+                            }
+                            cx.notify();
+                        })
+                        .ok();
+                });
             })
     }
 
