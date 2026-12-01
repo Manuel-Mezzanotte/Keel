@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre, la 4 e la 5 il 1° dicembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre, la 4, la 5 e la 6 (l'uscita) il 1° dicembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -599,6 +599,38 @@ Lo stile non pesa: stessa memoria, stessi tempi, un processo solo. Queste misure
 6. Dalla palette, «Anteprima: Avvia o ferma un server di sviluppo» › «site» lo avvia; di nuovo, lo ferma.
 7. Con il sito già acceso a mano sulla 5199, «Avvia site» apre solo la pagina, senza un terminale nuovo.
 8. Passa sopra i pulsanti della barra della pagina: i loro suggerimenti si devono leggere, anche dove scendono sopra la pagina.
+
+### Sottofase 6 — L'uscita (1° dicembre)
+
+**Il confronto rimisurato**, perché il motore è cambiato. Stesso metodo del 27 novembre: stesso Mac, progetto Keel con `layout.rs` aperto, profilo vuoto, nessuna estensione, language server spenti, media di tre avvii. Keel è la versione release di `develop`:
+
+| | Keel 0.1.4 | VS Code 1.125.1 | Cursor 3.32.10 |
+|---|---|---|---|
+| Memoria di tutti i processi, dopo 40 s | 149 MB (150, 144, 153) | 1.168 MB (1.195, 1.242, 1.066) | 1.596 MB (1.653, 1.505, 1.631) |
+| Avvio | 417 ms | 1.103 ms | 1.700 ms |
+| App su disco | 147 MB | 1.096 MB | 1.435 MB |
+| Processi | 1 | 8 | 16 |
+
+Il 27 novembre erano 180, 748 e 1.344 MB. Keel scende con il motore nuovo; VS Code, con la stessa versione, cambia molto da un giorno all'altro (1.014 MB il 22 novembre, 748 il 27, 1.168 oggi). Le cifre nuove sono nei due README, nel grafico `assets/readme/comparison.svg` e nel sito. Nel grafico la profondità delle barche segue la memoria: con la scala di prima la barca di Cursor sarebbe scesa sulla sua scritta, e la scala è un po' più piccola.
+
+**Le misure di `IDEE.md`**, sulla stessa versione release:
+- **20 schede e due progetti:** 224 MB aperti a mano; riaperti dalla sessione, la prima schermata arriva in 483 ms (504, 479, 465) con 249 MB. Da fermo la CPU resta fra 0 e 1,5%.
+- **Un progetto di 100.000 file** (100 cartelle da 1.000 file, in git): prima schermata in 359 ms, 158 MB, CPU da fermo 0%. L'elenco dei file in 114 ms, una ricerca per nome in 73 ms, la ricerca nel testo di tutti i file in 1,1 s.
+- **Un file JSON da 49 MB** (sotto i 50 MB, oltre i quali Keel chiede prima di aprirlo): prima schermata in 538 ms, ma Keel arriva a 2–2,9 GB. È da sistemare: VS Code, sopra i 20 MB, spegne colori e pieghe.
+- **La CPU mentre Claude lavora:** con il pannello fermo 0–0,8% di un core; mentre Claude lavora 30–32%, e 100 MB in più; mentre aspetta un permesso 14–32%. La causa sono le animazioni che si ripetono (il segno di Claude che respira, le rotelline): GPUI ridisegna tutta la finestra a ogni fotogramma dello schermo. È lo stesso problema che Zed ha corretto nella 1.31. Per misurarlo senza Claude vero, la build delle foto ha `KEEL_MEASURE_CLAUDE` (`9ecf491`): apre il pannello con l'agente finto in una finestra vera e gli manda `wait` (un turno che non finisce), `edit` (un permesso chiesto) o niente.
+
+I due difetti, la CPU con Claude e i file grandi, sono in `IDEE.md` per la 0.1.5.
+
+**I difetti delle prove a mano della 0.1.3:** non ne sono arrivati, e la voce è uscita dai changelog.
+
+**Fatto anche:**
+- `CHANGELOG.md` e `docs/CHANGELOG.it.md` con la data, senza gli stati;
+- i due README: le novità (più chat, revisione, la pagina con Claude, lo stile personale, il crate `style`), il confronto, i test e la tabella di marcia;
+- `HANDOFF.md` e `IDEE.md`;
+- le note del rilascio in `target/release-notes-0.1.4.md`;
+- nel sito, la pagina delle novità con la 0.1.4 e i numeri nuovi, anche nel film.
+
+**Resta**, con l'autore: `scripts/release.sh 0.1.4 target/release-notes-0.1.4.md` con la VPN accesa (il codice di verifica lo scrive l'autore); poi, quando lo chiede l'autore, il push di `develop` e del tag, e di KeelSite su `main` per pubblicare il sito.
 
 ## Fonti
 

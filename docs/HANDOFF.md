@@ -1,6 +1,6 @@
 # Keel — passaggio di consegne
 
-*Scritto il 18 novembre 2026, aggiornato il 25 novembre con il pannello di Claude rifatto, l'import da VS Code, «Prepara Keel», il comando `keel` e Keel che da fermo non consuma più, usciti con la 0.1.2; il 26 novembre con i documenti allineati e la proposta della 0.1.3 ([`PIANO-0.1.3.md`](PIANO-0.1.3.md)); il 27 novembre con la 0.1.3, uscita quel giorno (build 5), e il confronto rimisurato; il 29 novembre con la proposta della 0.1.4 ([`PIANO-0.1.4.md`](PIANO-0.1.4.md)); il 30 novembre con le sottofasi fatte e le chat multiple; il 1° dicembre con la sottofase 4. Cosa cambia in ogni versione è in [`CHANGELOG.it.md`](CHANGELOG.it.md).*
+*Scritto il 18 novembre 2026, aggiornato il 25 novembre con il pannello di Claude rifatto, l'import da VS Code, «Prepara Keel», il comando `keel` e Keel che da fermo non consuma più, usciti con la 0.1.2; il 26 novembre con i documenti allineati e la proposta della 0.1.3 ([`PIANO-0.1.3.md`](PIANO-0.1.3.md)); il 27 novembre con la 0.1.3, uscita quel giorno (build 5), e il confronto rimisurato; il 29 novembre con la proposta della 0.1.4 ([`PIANO-0.1.4.md`](PIANO-0.1.4.md)); il 30 novembre con le sottofasi fatte e le chat multiple; il 1° dicembre con le sottofasi 4 e 5, le misure e l'uscita della 0.1.4 (build 6). Cosa cambia in ogni versione è in [`CHANGELOG.it.md`](CHANGELOG.it.md).*
 
 Questo documento serve a chi riprende il lavoro su Keel, persona o assistente, senza aver seguito la storia. Spiega:
 - che cos'è il progetto e perché esiste;
@@ -206,19 +206,30 @@ Dopo le prime prove dell'app vera (18 novembre) sono arrivati altri giri di rito
 
   Il dettaglio, quello che è andato diversamente e le prove a mano sono in [`PIANO-0.1.3.md`](PIANO-0.1.3.md), «Com'è andata».
 
-Stato dei controlli all'ultimo commit:
-- tutti i test passano: 607, più 28 da lanciare a mano; nell'app 343, più 6 (27 novembre);
-- clippy non segnala niente;
-- la prima schermata di Keel arriva in 330 ms, media di sei avvii;
-- **memoria di Keel** (22 novembre, versione installata, M4 Pro, language server spenti), come la dà Monitoraggio Attività: 132 MB con una finestra vuota, 271 MB con un progetto e un file, 299 MB con 450 file e 20 schede, 326 MB con due progetti. I 130–150 MB scritti in `PIANO.md` sono la memoria residente (RSS), che non conta quella grafica: non vanno usati per i confronti;
-- **confronto** (rimisurato il 27 novembre con la 0.1.3, stesso Mac, stesso progetto e stesso file Rust, profilo vuoto, nessuna estensione, media di tre avvii; il 22 novembre erano 265, 1.014 e 1.320 MB):
+- **la 0.1.4** (dal 29 novembre al 1° dicembre, uscita il 1° dicembre, build 6), in sei sottofasi:
+  - *le fondamenta:* GPUI Kit 0.11 su `gpui-pre` 0.3.14, l'adattatore di Claude 0.113, i difetti trovati misurando la 0.1.3;
+  - *lo stile personale:* il tuo `style.css` (crate `style`, `user_style.rs`, i nomi in [`STILE.md`](STILE.md));
+  - *più chat insieme e i worktree:* `ChatState` per ogni chat, il worktree di una chat, la sezione Worktree della vista Git;
+  - *rivedere e le piccole cose:* Accetta e Rifiuta per blocco, «Visto», le modifiche di ogni turno, «Fai rivedere a Claude», la ricerca nel testo delle chat, la domanda a lato, subagenti e comandi in sottofondo, «Personalizza Claude», la chat in una scheda;
+  - *la pagina del progetto:* lo script di Keel nella pagina, la console, «Scegli un elemento», i server di `.claude/launch.json`;
+  - *l'uscita:* il confronto rimisurato e le misure di `IDEE.md`.
 
-  | | Keel | VS Code 1.125 | Cursor 3.30 |
+  Il dettaglio, quello che è andato diversamente e le prove a mano sono in [`PIANO-0.1.4.md`](PIANO-0.1.4.md), «Com'è andata».
+
+Stato dei controlli all'ultimo commit:
+- tutti i test passano: 671, più 29 da lanciare a mano; nell'app 378, più 6 (1° dicembre);
+- clippy non segnala niente;
+- la prima schermata di Keel arriva in 417 ms con un progetto e un file, media di tre avvii (1° dicembre); con 20 schede e due progetti riaperti, in 483 ms;
+- **misure del 1° dicembre** (versione release, `footprint` di tutti i processi dopo 40 secondi): 149 MB con un progetto e un file, 249 MB con 20 schede e due progetti, 158 MB con un progetto di 100.000 file. Due cose da sistemare, scritte in `IDEE.md`: un file JSON da 49 MB porta Keel a 2–2,9 GB, e mentre Claude lavora la CPU sale al 30% di un core per le animazioni che si ripetono. Le misure di Claude si rifanno con `KEEL_MEASURE_CLAUDE` nella build delle foto (`snapshots.rs`);
+- **memoria di Keel** (22 novembre, versione installata, M4 Pro, language server spenti), come la dà Monitoraggio Attività: 132 MB con una finestra vuota, 271 MB con un progetto e un file, 299 MB con 450 file e 20 schede, 326 MB con due progetti. I 130–150 MB scritti in `PIANO.md` sono la memoria residente (RSS), che non conta quella grafica: non vanno usati per i confronti;
+- **confronto** (rimisurato il 1° dicembre con la 0.1.4, stesso Mac, stesso progetto e stesso file Rust, profilo vuoto, nessuna estensione, media di tre avvii; il 27 novembre erano 180, 748 e 1.344 MB, il 22 novembre 265, 1.014 e 1.320):
+
+  | | Keel | VS Code 1.125 | Cursor 3.32 |
   |---|---|---|---|
-  | Memoria di tutti i processi, dopo 40 s | 180 MB | 748 MB | 1.344 MB |
-  | Avvio | 448 ms | 1.038 ms | 1.636 ms |
-  | App su disco | 144 MB | 1.096 MB | 1.436 MB |
-  | Processi | 1 | 8 | 15 |
+  | Memoria di tutti i processi, dopo 40 s | 149 MB | 1.168 MB | 1.596 MB |
+  | Avvio | 417 ms | 1.103 ms | 1.700 ms |
+  | App su disco | 147 MB | 1.096 MB | 1.435 MB |
+  | Processi | 1 | 8 | 16 |
 
   Per Keel l'avvio è fino alla finestra sullo schermo; per VS Code e Cursor è il tempo che dichiarano loro (`--prof-append-timers`), in avvii a parte perché quell'opzione li chiude appena scrive i tempi; la loro finestra vuota compare più o meno quando quella di Keel. Su disco VS Code e Cursor sono universali, Keel è solo per Apple Silicon. Come rifarlo: ogni avvio con una cartella sua (`KEEL_DATA_DIR`, `--user-data-dir` ed `--extensions-dir`); per VS Code e Cursor il percorso del profilo deve essere corto (il loro socket non supera 103 caratteri), per esempio dentro `target/`; la memoria è `footprint` (la `phys_footprint`) di tutti i processi dell'app, quelli figli e quelli che usano la sua cartella. Il lanciatore di VS Code e Cursor resta il processo principale; quello di Keel, aperto fuori dal Terminale, anche.
 
@@ -226,11 +237,15 @@ Stato dei controlli all'ultimo commit:
 
 ## 4. Cosa resta da fare
 
-### La 0.1.4
+### Dopo la 0.1.4
 
-La 0.1.3 è uscita il 27 novembre (build 5, tag `v0.1.3`), con il sito e il film del README aggiornati. Restano le sue prove a mano, in [`PIANO-0.1.3.md`](PIANO-0.1.3.md), «Com'è andata».
+La 0.1.4 è uscita il 1° dicembre (build 6, tag `v0.1.4`), con il sito, il README e il confronto rimisurato. Il suo piano, con cosa è stato fatto, cosa è andato diversamente e le prove a mano, è in [`PIANO-0.1.4.md`](PIANO-0.1.4.md). Restano le prove a mano della 0.1.3 e della 0.1.4, che l'autore fa ora, con la 0.1.4 installata: i difetti che trova vengono prima di tutto il resto.
 
-Il piano della 0.1.4 è in [`PIANO-0.1.4.md`](PIANO-0.1.4.md), scritto il 29 novembre dopo una ricerca sui concorrenti, su Claude Code e sulle librerie di Keel, e accettato lo stesso giorno: più chat di Claude insieme con i worktree, una revisione delle modifiche più completa, l'adattatore e il motore grafico aggiornati, la pagina del progetto che parla con Claude e, chiesto dall'autore, lo stile personale in CSS. Git e GitHub, e Mermaid e formule nel Markdown, passano alla 0.1.5. Le voci sono anche in cima a `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» e poi «fatto». Ogni sottofase parte col via dell'autore. Sono fatte, su `develop`, la 1 (le fondamenta) e la 2 (lo stile personale) il 29 novembre, la 3 (più chat insieme e i worktree) il 30 novembre e la 4 (rivedere e le piccole cose) il 1° dicembre. Cosa è stato fatto, cosa è diverso dal piano e le prove a mano sono nel suo «Com'è andata». Le prove a mano le fa l'autore a versione finita, e fino ad allora niente va installato in `/Applications`.
+La 0.1.5 non ha ancora un piano. I candidati:
+- **la CPU mentre Claude lavora** (30% di un core) e **i file grandi** (un JSON da 49 MB porta Keel a 2–2,9 GB), misurati il 1° dicembre e scritti in `IDEE.md`;
+- quello che il piano della 0.1.4 ha spostato: «Risolvi con Claude» sui conflitti, le azioni di GitHub, Mermaid e le formule nell'anteprima, Claude che usa la pagina da solo.
+
+Ogni versione parte col via dell'autore, con un piano come quello della 0.1.4.
 
 ### Subito: le prove a mano
 
@@ -249,7 +264,7 @@ Trovati il 22 novembre misurando e fotografando Keel per la pagina di presentazi
   - *Misure* (versione release, M4 Pro, progetto Keel con `layout.rs` aperto, finestra davanti): CPU da fermo dal 7,1% allo 0%; memoria da 272 a 157 MB, 15 secondi dopo l'ultimo tasto. Mentre si scrive i 120 MB tornano, perché la finestra si aggiorna: succede a ogni app che si ridisegna.
 - **test di un crate in una sottocartella senza workspace: corretto il 27 novembre** (0.1.3): partono dalla cima del progetto con `--manifest-path`.
 
-### Lo stile personale: nella 0.1.4
+### Lo stile personale: fatto con la 0.1.4
 
 **Deciso il 29 novembre:** entra nella 0.1.4, punto 10 di [`PIANO-0.1.4.md`](PIANO-0.1.4.md), in CSS e con tutte e tre le fasi qui sotto. Questo è il progetto da cui si parte; il piano ha le scelte prese con l'autore.
 
@@ -310,7 +325,7 @@ L'idea è permettere a chi usa Keel di cambiarne l'aspetto con un suo file, come
 
 - Il font del codice di serie: SF Mono oppure un altro.
 - La minimappa: accesa o spenta di serie.
-- La pubblicazione: **Keel è scaricabile da https://keel.mezzalab.eu dal 23 novembre (0.1.0); il 24 novembre è uscita la 0.1.1** con l'interfaccia rifatta e il benvenuto, **il 25 novembre la 0.1.2** con il pannello di Claude rifatto, **il 27 novembre la 0.1.3** con le chat degli altri progetti, le icone di Material e la pagina web; si aggiorna da solo. Ogni versione va scritta in `CHANGELOG.md` e `docs/CHANGELOG.it.md` prima del rilascio. Il piano e com'è andata sono in [`PUBBLICAZIONE.md`](PUBBLICAZIONE.md), in quattro fasi da fare in ordine, ognuna col via dell'autore: aggiornamenti dentro Keel con un motore suo (crate `update`), controllati solo all'avvio (fase A fatta il 23 novembre); script di rilascio e di installazione (fase B fatta il 23 novembre: la chiave di firma è nel Portachiavi login come «Keel release signing key», e ne va tenuta una copia fuori dal Mac); pagina di download su KeelSite (fase C fatta il 23 novembre, legge `/updates.json`); sito su keel.mezzalab.eu dal mini PC, con il deploy da `main` e solo due versioni dei pacchetti. La firma di Apple non si fa, per scelta dell'autore del 25 novembre (niente account sviluppatore a 99 $ l'anno): chi installa con lo script del sito non vede l'avviso di macOS, chi scarica il DMG lo apre da Impostazioni di Sistema › Privacy e sicurezza › «Apri comunque». Dal 23 novembre l'app porta con sé gli avvisi delle licenze di terze parti (`crates/keel/THIRD-PARTY-LICENSES.txt`, scritto da `scripts/third-party-licenses.py`, visibile in Impostazioni › Aggiornamenti): vanno rigenerati quando cambiano le dipendenze, e un test e `release.sh` lo ricordano. Resta da decidere la lingua principale del sito (ora l'italiano).
+- La pubblicazione: **Keel è scaricabile da https://keel.mezzalab.eu dal 23 novembre (0.1.0); il 24 novembre è uscita la 0.1.1** con l'interfaccia rifatta e il benvenuto, **il 25 novembre la 0.1.2** con il pannello di Claude rifatto, **il 27 novembre la 0.1.3** con le chat degli altri progetti, le icone di Material e la pagina web, **il 1° dicembre la 0.1.4** con più chat di Claude insieme, la revisione, la pagina del progetto che parla con Claude e lo stile personale; si aggiorna da solo. Ogni versione va scritta in `CHANGELOG.md` e `docs/CHANGELOG.it.md` prima del rilascio. Il piano e com'è andata sono in [`PUBBLICAZIONE.md`](PUBBLICAZIONE.md), in quattro fasi da fare in ordine, ognuna col via dell'autore: aggiornamenti dentro Keel con un motore suo (crate `update`), controllati solo all'avvio (fase A fatta il 23 novembre); script di rilascio e di installazione (fase B fatta il 23 novembre: la chiave di firma è nel Portachiavi login come «Keel release signing key», e ne va tenuta una copia fuori dal Mac); pagina di download su KeelSite (fase C fatta il 23 novembre, legge `/updates.json`); sito su keel.mezzalab.eu dal mini PC, con il deploy da `main` e solo due versioni dei pacchetti. La firma di Apple non si fa, per scelta dell'autore del 25 novembre (niente account sviluppatore a 99 $ l'anno): chi installa con lo script del sito non vede l'avviso di macOS, chi scarica il DMG lo apre da Impostazioni di Sistema › Privacy e sicurezza › «Apri comunque». Dal 23 novembre l'app porta con sé gli avvisi delle licenze di terze parti (`crates/keel/THIRD-PARTY-LICENSES.txt`, scritto da `scripts/third-party-licenses.py`, visibile in Impostazioni › Aggiornamenti): vanno rigenerati quando cambiano le dipendenze, e un test e `release.sh` lo ricordano. Resta da decidere la lingua principale del sito (ora l'italiano).
 - La repo `Keel` è pubblica su GitHub dal 24 novembre. **La licenza** (25 novembre, `LICENSE`, in italiano `docs/LICENZA.it.md`) è scritta su misura, perché l'autore vuole che il codice si legga ma non si riusi: tutti i diritti riservati; il codice non si può copiare fuori da GitHub, modificare, compilare, ridistribuire, vendere, mettere in altri software né usare per addestrare modelli di IA; l'app si scarica dal sito e si usa gratis, anche per lavoro, ma non si condivide altrove, non si vende e non si modifica. Restano libere le parti di altri (`vendor/gpui-base` e `THIRD-PARTY-LICENSES.txt`). Vale la legge italiana. Keel non va chiamato «open source», né sul sito né nel README. Il sito la collega nel piè di pagina.
 - Il ramo `main` non esiste ancora su GitHub: il predefinito è `develop`.
 - La cartella `KeelSite/` dentro Keel è un sito vecchio del 21 novembre, in Next.js, messo lì dall'autore: non è in git e non va committata. Quello buono è la repo `KeelSite` accanto a Keel.

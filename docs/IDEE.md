@@ -1,6 +1,6 @@
 # Keel — cosa fare dopo
 
-*Scritto il 24 novembre 2026, sulla versione di `develop` col benvenuto del primo avvio; segnate il 27 novembre le idee fatte con la 0.1.3.*
+*Scritto il 24 novembre 2026, sulla versione di `develop` col benvenuto del primo avvio; segnate il 27 novembre le idee fatte con la 0.1.3 e il 1° dicembre quelle fatte con la 0.1.4.*
 
 Questa è la lista di cosa si potrebbe aggiungere o migliorare in Keel. Nasce da tre cose:
 - **quello che Keel ha oggi**, letto nel codice e in `DETTAGLI.md` e `HANDOFF.md`;
@@ -16,7 +16,7 @@ Le fonti sono in fondo. Niente qui è deciso: ogni voce parte solo col via dell'
 - **VS Code resta il più usato** (70,9% nel sondaggio di Stack Overflow 2026, era 75,9% nel 2025). Cursor scende al 14,9%. Chi arriva su Keel arriva quasi sempre da VS Code.
 - **Il centro si è spostato sugli agenti.** Claude Code è l'agente più usato nel sondaggio. VS Code, Cursor, Zed, Xcode 27 e Warp nell'ultimo anno hanno lavorato quasi solo su questo: più sessioni insieme, ognuna nel suo worktree, il piano da approvare prima, e soprattutto **rivedere bene quello che l'agente ha cambiato**.
 - **L'editor diventa il posto dove si guida e si controlla l'agente.** È lo spazio giusto per Keel: leggero, nativo, con Claude Code già dentro.
-- **La leggerezza conta ancora.** Le critiche a VS Code sono memoria e lentezza con tante estensioni. Il vantaggio di Keel (180 MB contro 748, rimisurato il 27 novembre) va difeso prima di tutto il resto.
+- **La leggerezza conta ancora.** Le critiche a VS Code sono memoria e lentezza con tante estensioni. Il vantaggio di Keel (149 MB contro i 1.168 di VS Code, rimisurato il 1° dicembre) va difeso prima di tutto il resto.
 
 ## Come leggere la lista
 
@@ -34,7 +34,7 @@ Le fonti sono in fondo. Niente qui è deciso: ogni voce parte solo col via dell'
 | 2 | ~~**Rivedere le modifiche di Claude come in Warp e Xcode 27**~~ **fatto con la 0.1.3** | L'elenco dei file toccati, le differenze, Accetta e Rifiuta per file, i commenti sulle righe e sui blocchi mandati a Claude tutti insieme | — |
 | 3 | ~~**Importare da VS Code**~~ **fatto il 25 novembre** | Impostazioni, scorciatoie, frammenti, progetti recenti ed estensioni, da VS Code come da Cursor | — |
 | 4 | **Go e Swift** | Keel non ha né server né colori per Go, Swift, PHP, Ruby, Kotlin, Vue e Svelte. Go è fra i linguaggi più usati; Swift è il linguaggio del Mac, e `sourcekit-lsp` c'è già con Xcode | medio |
-| 5 | **Più sessioni di Claude insieme, ognuna nel suo worktree** | È la novità di Cursor 3, della finestra Agenti di VS Code e di Zed 1.0. Keel segue già i worktree, ma non li crea né li mostra | grande |
+| 5 | ~~**Più sessioni di Claude insieme, ognuna nel suo worktree**~~ **fatto con la 0.1.4** | Più chat insieme, ognuna col suo stato, e se vuoi ognuna nel suo worktree in `.claude/worktrees`; la sezione Worktree nella vista Git | — |
 | 6 | ~~**Il piano di Claude da commentare, e tornare indietro**~~ **fatto con la 0.1.3** | Il piano in una scheda, cambiato e annotato e rimandato con «Rivedi con le mie note»; il codice riportato a un messaggio; le chat divise da una risposta | — |
 | 7 | ~~**Dopo il benvenuto, tre scelte**~~ **fatto il 25 novembre** | «Prepara Keel»: tema, «Importa» da VS Code o Cursor, comando `keel` nel Terminale | — |
 | 8 | **Un editor per i conflitti a tre colonne** | Oggi un file in conflitto si apre in una scheda con un pulsante per ogni conflitto (la corrente, quella in arrivo o entrambe) e «Salva e metti in stage» (fase 5.3). Manca la vista a tre colonne di VS Code e IntelliJ, con la base e il risultato, e i pulsanti dentro l'editor normale | medio |
@@ -52,12 +52,12 @@ Le fonti sono in fondo. Niente qui è deciso: ogni voce parte solo col via dell'
 | Cosa | Chi ce l'ha | Peso |
 |---|---|---|
 | ~~**Revisione delle modifiche della sessione**~~ fatta con la 0.1.3: i commenti sulle righe raccolti e mandati a Claude in un colpo solo | Warp (anche per Claude Code), Xcode 27, Claude Code in VS Code | — |
-| **Sessioni parallele:** più chat di Claude che lavorano insieme, ognuna in un worktree suo, con un elenco che dice chi ha finito e chi aspetta una risposta | Cursor 3, VS Code 1.140–1.146 («Inbox»), Zed 1.0 | grande |
+| ~~**Sessioni parallele**~~ fatte con la 0.1.4: più chat che lavorano insieme, ognuna se vuoi nel suo worktree, con la fila che dice chi lavora, chi aspetta te e chi ha finito | Cursor 3, VS Code 1.140–1.146 («Inbox»), Zed 1.0 | — |
 | ~~**Il piano come documento**~~ fatto con la 0.1.3 (le note si scrivono nel piano stesso) | Claude Code in VS Code, Xcode 27 | — |
 | ~~**Tornare indietro**~~ fatto con la 0.1.3: il codice riportato a un messaggio, e la chat divisa da una risposta | Claude Code in VS Code | — |
-| **Le chat di Claude in una scheda** invece che solo nel pannello di destra, da affiancare al codice | Xcode 27, VS Code 1.140 | medio |
-| **Anteprima nel browser integrato:** la scheda con la pagina del progetto e «Mostra a Claude» sono fatte con la 0.1.3; resta Claude che la usa da solo (clic, moduli) | VS Code 1.147 («Browser Use»), Cursor 3.7 | grande |
-| **Cercare dentro il testo delle conversazioni passate** (oggi si cerca solo nei titoli delle chat) | Cursor 3.11 | medio |
+| ~~**Le chat di Claude in una scheda**~~ fatte con la 0.1.4, da affiancare al codice e riportare nel pannello | Xcode 27, VS Code 1.140 | — |
+| **Anteprima nel browser integrato:** la scheda con la pagina del progetto e «Mostra a Claude» sono fatte con la 0.1.3; con la 0.1.4 la scelta di un elemento, la console e i server di `.claude/launch.json`. Resta Claude che la usa da solo (clic, moduli), proposto per la 0.1.5 | VS Code 1.147 («Browser Use»), Cursor 3.7 | grande |
+| ~~**Cercare dentro il testo delle conversazioni passate**~~ fatto con la 0.1.4: le parole trovate compaiono sotto il titolo | Cursor 3.11 | — |
 | **Suggerimenti col Tab** (la riga successiva prevista mentre scrivi) 🔸 — serve decidere chi li calcola: un modello locale o un servizio | Zed (Zeta), Cursor, Copilot | grande |
 | **Automazioni a orario** (un controllo ogni mattina, una revisione ogni sera) | VS Code 1.145, Cursor 3.8 | grande, più avanti |
 
@@ -110,7 +110,7 @@ Le fonti sono in fondo. Niente qui è deciso: ogni voce parte solo col via dell'
 | Cosa | Chi ce l'ha | Peso |
 |---|---|---|
 | **VoiceOver**: GPUI parla con VoiceOver attraverso AccessKit, ma Keel non è mai stato provato così, e i tanti pulsanti con la sola icona (barra, pannelli, schede) non hanno un nome da leggere | VS Code, Xcode | grande |
-| **Lo stile personale (`style.css`)**: nella 0.1.4 (deciso il 29 novembre, in CSS) | Firefox, Zen | grande |
+| ~~**Lo stile personale (`style.css`)**~~ fatto con la 0.1.4, in CSS; i nomi sono in `STILE.md` | Firefox, Zen | — |
 | **Barra degli strumenti personalizzabile** | Xcode 27 | medio |
 | **Un tema per progetto**, per riconoscere le finestre (da verificare: forse basta già `workbench.colorTheme` nelle impostazioni del progetto) | Xcode 27, VS Code con Peacock | piccolo |
 | **Profili** (impostazioni ed estensioni diverse per lavoro e per progetti personali) | VS Code | medio |
@@ -137,9 +137,10 @@ Le fonti sono in fondo. Niente qui è deciso: ogni voce parte solo col via dell'
 
 ## Prestazioni, da misurare prima di promettere
 
-- **Memoria grafica e CPU da fermo**: corrette il 24 novembre (vedi `HANDOFF.md`); il confronto con VS Code e Cursor del README e del sito è stato rimisurato il 27 novembre.
-- **File grandi**: Keel chiede prima di aprirli, ma va misurato come si muove con un file di 50–100 MB e con un progetto di 100.000 file.
-- **Tempo di avvio** con 20 schede e due progetti (oggi la prima schermata arriva in 330 ms con una finestra vuota).
+- **Memoria grafica e CPU da fermo**: corrette il 24 novembre (vedi `HANDOFF.md`); il confronto con VS Code e Cursor del README e del sito è stato rimisurato il 1° dicembre, con la 0.1.4.
+- **La CPU mentre Claude lavora** (misurata il 1° dicembre, con l'agente finto in una finestra vera: `KEEL_MEASURE_CLAUDE` nella build delle foto): 30–32% di un core e 100 MB in più, contro lo 0–0,8% con il pannello fermo; 14–32% mentre aspetta un permesso. La causa sono le animazioni che si ripetono, il segno di Claude che respira e le rotelline: GPUI ridisegna tutta la finestra a ogni fotogramma dello schermo. Zed l'ha abbassata nella 1.31. Per Keel: farle girare a 10–15 fotogrammi al secondo, con lo stesso aspetto. **Da fare per prima.**
+- **File grandi** (misurati il 1° dicembre): un progetto di 100.000 file va bene: primo disegno in 359 ms, 158 MB, la lista dei file in 114 ms, la ricerca nel testo di tutti i file in 1,1 s. Un file JSON da 49 MB invece si apre in mezzo secondo ma porta Keel a 2–2,9 GB. Va trattato come fa VS Code, che sopra i 20 MB spegne colori e pieghe.
+- **Tempo di avvio con 20 schede e due progetti** (misurato il 1° dicembre): la sessione riaperta disegna la prima schermata in 483 ms, con 249 MB; con un progetto e un file sono 417 ms e 149 MB.
 - **Il benvenuto**: misurato al 22% di un core mentre si muove; si può abbassare disegnando le onde con colonne più larghe.
 
 ---

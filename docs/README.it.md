@@ -50,7 +50,7 @@ La chiglia (in inglese *keel*) è la parte della barca sotto l'acqua: non la ved
 <table>
   <tr>
     <td><b>Leggero</b></td>
-    <td>Un processo solo e nessun browser dentro. Con un progetto aperto usa 180 MB, VS Code 748 e Cursor 1.344.</td>
+    <td>Un processo solo e nessun browser dentro. Con un progetto aperto usa 149 MB, VS Code 1.168 e Cursor 1.596.</td>
   </tr>
   <tr>
     <td><b>Nativo</b></td>
@@ -77,22 +77,22 @@ La chiglia (in inglese *keel*) è la parte della barca sotto l'acqua: non la ved
 ## I numeri
 
 <p align="center">
-  <img src="../assets/readme/comparison.svg" alt="Memoria con lo stesso progetto aperto: Keel 180 MB, VS Code 748 MB, Cursor 1.344 MB" width="100%">
+  <img src="../assets/readme/comparison.svg" alt="Memoria con lo stesso progetto aperto: Keel 149 MB, VS Code 1.168 MB, Cursor 1.596 MB" width="100%">
 </p>
 
-| | Keel | VS Code 1.125 | Cursor 3.30 |
+| | Keel | VS Code 1.125 | Cursor 3.32 |
 |:--|--:|--:|--:|
-| Memoria, tutti i processi | **180 MB** | 748 MB | 1.344 MB |
-| Avvio | **448 ms** | 1.038 ms | 1.636 ms |
-| App su disco | **144 MB** | 1.096 MB | 1.436 MB |
-| Processi | **1** | 8 | 15 |
+| Memoria, tutti i processi | **149 MB** | 1.168 MB | 1.596 MB |
+| Avvio | **417 ms** | 1.103 ms | 1.700 ms |
+| App su disco | **147 MB** | 1.096 MB | 1.435 MB |
+| Processi | **1** | 8 | 16 |
 
 <details>
 <summary><b>Come è stato misurato</b></summary>
 
 <br>
 
-Il 27 novembre 2026, su un Mac con M4 Pro e macOS 27: lo stesso progetto, lo stesso file Rust aperto, un profilo vuoto e nessuna estensione. Ogni numero è la media di tre avvii.
+Il 1° dicembre 2026, su un Mac con M4 Pro e macOS 27, con Keel 0.1.4: lo stesso progetto, lo stesso file Rust aperto, un profilo vuoto e nessuna estensione. Ogni numero è la media di tre avvii. VS Code è quello che cambia di più da un giorno all'altro con la stessa versione: 1.014 MB il 22 novembre, 748 il 27.
 
 - **Memoria:** quella di tutti i processi, 40 secondi dopo l'avvio, come nella colonna *Memoria* di Monitoraggio Attività.
 - **Avvio:** per Keel fino alla finestra sullo schermo; per VS Code e Cursor il tempo che dichiarano loro (`--prof-append-timers`). La loro finestra vuota compare più o meno quando quella di Keel.
@@ -107,7 +107,9 @@ Il 27 novembre 2026, su un Mac con M4 Pro e macOS 27: lo stesso progetto, lo ste
 
 <kbd>⌘</kbd> <kbd>I</kbd> su qualche riga, dici cosa vuoi, leggi la differenza, la tieni o la annulli. Claude può anche scrivere il messaggio del commit, spiegare un comando fallito o correggere un problema dall'elenco.
 
-Il pannello a destra tiene le tue chat con Claude Code, di tutti i progetti. Riporta il codice a un messaggio qualsiasi, continua da una risposta in una chat nuova, leggi il piano in una scheda e rimandalo con le tue note, commenta le righe che Claude ha cambiato, oppure detta.
+Il pannello a destra tiene le tue chat con Claude Code, di tutti i progetti, e più chat possono lavorare insieme, ognuna nel suo worktree se vuoi: una fila sopra la chat dice quale lavora, quale aspetta te e quale ha finito. Rivedi le modifiche di Claude blocco per blocco, segna i file visti, o fai rivedere il ramo a Claude stesso, con quello che trova sotto le righe. Fai una domanda a lato con <kbd>⌘</kbd> <kbd>;</kbd> senza toccare la chat, guarda i subagenti al lavoro, riporta il codice a un messaggio qualsiasi, leggi il piano in una scheda e rimandalo con le tue note, oppure detta.
+
+La pagina del tuo progetto si apre in una scheda accanto al codice. Scegline un pezzo con <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>S</kbd> e Claude riceve il suo selettore, l'HTML, il CSS e la sua immagine; un errore nella console della pagina va a Claude con un clic; i server di sviluppo di `.claude/launch.json` partono dalla barra della pagina.
 
 <p align="center"><img src="../assets/readme/claude.webp" alt="Righe scritte da Claude nell'editor, con i pulsanti per tenerle o annullarle" width="92%"></p>
 
@@ -168,14 +170,15 @@ Differenze affiancate, con le parole cambiate e il codice spostato. Metti in sta
 | **Editor** | Colori con tree-sitter, più cursori, pieghe, sticky scroll, minimappa, righelli, parentesi colorate, snippet, rinomina, sbircia la definizione, gerarchia delle chiamate, riferimenti e tipi in fondo alla riga, segnalibri, cronologia degli appunti |
 | **File** | Esplora risorse con i colori di Git e le icone di Material Icon Theme già dentro, Cmd+P, Quick Look, salvataggio automatico, cronologia locale, file non salvati che tornano dopo una chiusura o un crash, cambi dal disco notati e confrontati |
 | **Ricerca** | Nei file con sostituzione, espressioni regolari, risultati in una scheda modificabile |
-| **Git** | Stage per file o blocco, differenze affiancate o in linea, codice spostato, cosa cambia un ramo rispetto a `main`, commit (il messaggio anche in una finestra grande), push, pull, sincronizzazione, autore di ogni riga, grafico, immagini a confronto |
+| **Git** | Stage per file o blocco, differenze affiancate o in linea, codice spostato, cosa cambia un ramo rispetto a `main`, commit (il messaggio anche in una finestra grande), push, pull, sincronizzazione, autore di ogni riga, grafico, worktree, immagini a confronto |
 | **GitHub** | Pull request attraverso `gh`: elenchi, conversazione, controlli, commenti sulle righe, revisione, unione, passaggio al ramo |
 | **Debug** | Rust, C, C++ e Swift con lldb-dap, Python con debugpy, Node e TypeScript con js-debug; `launch.json` |
 | **Test** | `#[test]` di Rust, Vitest, Jest e pytest, eseguiti o in debug dal margine, con l'esito |
 | **Attività** | `tasks.json`, più quelle di cargo, npm e TypeScript che Keel trova, con gli errori nei Problemi |
 | **Terminale** | Divisioni, integrazione della shell, salti fra i comandi, correzioni rapide, testo che torna dopo il riavvio, porte aperte |
-| **Claude** | Il pannello con le chat di tutti i progetti, in comune con Claude Code nel terminale: accesso, modello e modo, `/` per i comandi e le tue skill, `@` per ogni file o cartella, la dettatura, i messaggi che aspettano mentre Claude lavora. Il codice riportato a un messaggio, le chat divise, il piano in una scheda, i commenti sulle modifiche di Claude. <kbd>⌘</kbd> <kbd>I</kbd>, il messaggio del commit, correzioni dai Problemi e dal terminale, il collegamento per Claude Code |
-| **Anteprima** | Markdown, PDF, e la pagina web del progetto in una scheda, con la larghezza di un telefono e di un tablet |
+| **Claude** | Il pannello con le chat di tutti i progetti, in comune con Claude Code nel terminale: accesso, modello e modo, `/` per i comandi e le tue skill, `@` per ogni file o cartella, la dettatura, i messaggi che aspettano mentre Claude lavora. Più chat insieme, ognuna nel suo worktree se vuoi; una chat in una scheda dell'editor. Le modifiche di Claude riviste blocco per blocco, viste file per file e turno per turno, e fatte rivedere a Claude stesso; i commenti sulle sue righe. La domanda a lato (<kbd>⌘</kbd> <kbd>;</kbd>), subagenti e comandi in sottofondo con il loro stop, la ricerca in quello che si sono dette le chat, il codice riportato a un messaggio, le chat divise, il piano in una scheda. Personalizza Claude: server MCP, permessi, `CLAUDE.md`, hook. <kbd>⌘</kbd> <kbd>I</kbd>, il messaggio del commit, correzioni dai Problemi e dal terminale, il collegamento per Claude Code |
+| **Anteprima** | Markdown, PDF, e la pagina web del progetto in una scheda, con la larghezza di un telefono e di un tablet, la sua console, gli elementi scelti per Claude e i server di sviluppo di `.claude/launch.json` |
+| **Stile** | Il tuo `style.css`: colori, caratteri, misure, spazi, angoli, bordi e ombre di ogni pezzo, pezzi nascosti, la barra laterale a destra; vince sempre sul tema |
 | **Il Mac** | Menu veri, progetti recenti nel Dock, file trascinati da e verso il Finder, notifiche, chiaro e scuro con il sistema |
 
 </details>
@@ -267,7 +270,7 @@ Apri un file e Keel installa da solo il server giusto: gli stessi motori delle e
   </tr>
 </table>
 
-Giorno, mezzanotte e nero, in due stili di finestra: pannelli sospesi o piatta. Vale anche ogni tema colori di VS Code.
+Giorno, mezzanotte e nero, in due stili di finestra: pannelli sospesi o piatta. Vale anche ogni tema colori di VS Code, e il tuo `style.css` nella cartella dei dati di Keel cambia qualunque parte dell'interfaccia sopra di loro ([tutti i nomi](STILE.md)).
 
 ## Costruirlo
 
@@ -326,6 +329,7 @@ flowchart LR
 | `crates/git` | Stato, differenze, commit, grafico |
 | `crates/terminal` | Terminali su `alacritty_terminal`, porte aperte |
 | `crates/settings` | Impostazioni utente e di progetto, JSONC con i commenti conservati |
+| `crates/style` | Il tuo `style.css`, letto con il parser CSS di Firefox: colori, caratteri e misure dei pezzi di Keel |
 | `crates/workbench` | Logica condivisa col ponte: scorciatoie, clausole `when`, URI |
 | `crates/ai` | Claude Code: protocollo IDE e pannello agente ACP |
 | `crates/pdf` | Anteprima PDF con PDFKit |
@@ -338,7 +342,7 @@ flowchart LR
 ## Sviluppo
 
 ```bash
-cargo test --workspace                     # 607 test, senza finestre sullo schermo
+cargo test --workspace                     # 671 test, senza finestre sullo schermo
 cargo clippy --workspace --all-targets     # nessun avviso
 scripts/snapshots.sh <cartella>            # la finestra disegnata fuori dallo schermo, in PNG
 scripts/third-party-licenses.py            # gli avvisi delle licenze, dopo aver cambiato le dipendenze
@@ -372,10 +376,12 @@ Le tredici fasi del piano sono fatte, dal primo prototipo al debugger e alle pul
 
 - [x] Meno memoria grafica con un file aperto, e niente lavoro da fermo (0.1.2)
 - [x] Le icone dei file già dentro, una pagina web accanto al codice, il messaggio del commit in una finestra grande (0.1.3)
-- [ ] Più chat di Claude insieme, ognuna nel suo worktree
+- [x] Più chat di Claude insieme, ognuna nel suo worktree, e il tuo `style.css` (0.1.4)
+- [ ] Claude che usa da solo la pagina del progetto
+- [ ] Conflitti risolti con Claude, le azioni di GitHub nella barra di stato
+- [ ] Diagrammi Mermaid e formule nell'anteprima Markdown
 - [ ] Debug di Node e TypeScript provato davvero
 - [ ] Una scheda trascinata fuori in una finestra sua
-- [ ] Il tuo `style.css`, per ridisegnare qualunque parte di Keel
 - [x] Aggiornamenti da Keel stesso (0.1.0)
 
 <details>

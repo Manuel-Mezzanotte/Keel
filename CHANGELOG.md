@@ -5,23 +5,18 @@ itself: the notes it shows in the update come from here, shorter.
 
 *In italiano: [docs/CHANGELOG.it.md](docs/CHANGELOG.it.md).*
 
-## 0.1.4 — in progress
-
-*The plan, with the reason for each item, is in
-[docs/PIANO-0.1.4.md](docs/PIANO-0.1.4.md) (in Italian). Each item says
-where it stands: **(to do)**, then **(done)** once it is on `develop`. When
-the version comes out the section gets its date and the marks go.*
+## 0.1.4 — 1 December 2026
 
 ### Claude
 
-- **Several Claude chats at once** (done): in the same window, in a row
+- **Several Claude chats at once**: in the same window, in a row
   over the chat, each with its state: working, waiting for you (a
   permission or the plan to approve), stopped, finished and unread. A chat
   out of view goes on, with its own permissions, queue, checkpoints and
   changes; switching stops nothing, and what you wrote in the box stays
   with its chat. The notices say which chat and bring it into view, and
   the Dock counts the chats waiting for you.
-- **A worktree per chat, if you want one** (done): an "In a worktree"
+- **A worktree per chat, if you want one**: an "In a worktree"
   switch under the message box of a new chat, off by default. With the
   first message Keel makes the worktree in `.claude/worktrees/<name>`, the
   same folder as Claude Code's, on the branch `claude/<name>` (the prefix
@@ -32,7 +27,7 @@ the version comes out the section gets its date and the marks go.*
   it in a window of its own and closing it (asked first; the branch
   stays). Source Control lists the worktrees too, and makes, opens and
   removes them; "Git: New Worktree…" is in the command palette.
-- **A better review of the changes** (done): Accept and Reject on each
+- **A better review of the changes**: Accept and Reject on each
   block of a change, beside its comment: rejecting puts back only its
   lines. A Viewed box on each changed file, as on GitHub, which clears
   when Claude changes the file again. Under each answer, the files that
@@ -41,7 +36,7 @@ the version comes out the section gets its date and the marks go.*
   changes, or the whole branch from the palette: each problem comes under
   its line, with its weight (important, there before, a detail), and in a
   card with Fix and Fix All.
-- **The new adapter, 0.113** (done): a command's output fills its row
+- **The new adapter, 0.113**: a command's output fills its row
   while it runs; the next message Claude suggests shows in grey in the
   empty box, and Tab or → writes it there (a switch in Settings turns it
   off, as it costs a request each turn); the pencil on your message opens
@@ -50,36 +45,36 @@ the version comes out the section gets its date and the marks go.*
   credits; `/plugin` is in the `/` menu. Each model's reasoning levels come
   from the adapter. Subagents show apart, in "What runs in the
   background".
-- **Search in chats** (done), in what you wrote and what Claude answered,
+- **Search in chats**, in what you wrote and what Claude answered,
   not only in the titles: the words found show under the title. A chat's
   words are taken out of Claude Code's file once and kept until it goes
   on, so a search is quick even among hundreds of megabytes of chats.
-- **A side question** (done): ⌘; or `/btw`, and Claude answers from the
+- **A side question**: ⌘; or `/btw`, and Claude answers from the
   chat in a card over the box; neither the question nor the answer goes
   into the chat.
-- **What runs in the background** (done): Claude's subagents, each with
+- **What runs in the background**: Claude's subagents, each with
   the step it is at and a stop, and the commands sent to the background,
   until they end, in one card. Claude Code's scheduled tasks stay rows of
   the chat: the adapter gives Keel no way to follow them.
-- **Customize Claude** (done), in a tab: the MCP servers with their state,
+- **Customize Claude**, in a tab: the MCP servers with their state,
   Reconnect, Turn On and Turn Off; the permission rules (allow, ask, deny)
   of Claude Code's settings, yours, the project's and the local ones, to
   add and take out; `CLAUDE.md`, to open or start; the hooks.
-- **"Add to Claude" from Source Control** (done), with a right click on a
+- **"Add to Claude" from Source Control**, with a right click on a
   changed file.
-- **A chat in an editor tab** (done), beside the code, and back in the
+- **A chat in an editor tab**, beside the code, and back in the
   panel.
 
 ### The project's page
 
-- **Pick an element** (done): ⌘⇧S or the bar's button, a click on a piece
+- **Pick an element**: ⌘⇧S or the bar's button, a click on a piece
   of the page, and the message to Claude gets its selector, HTML, the CSS
   it really has and a picture of it alone; with Shift, several elements;
   Esc stops.
-- **The page's console** (done): logs, warnings and JavaScript errors at
+- **The page's console**: logs, warnings and JavaScript errors at
   the bottom of the tab, the errors and warnings counted in its header,
   with "Show to Claude" on each error.
-- **Dev servers from `.claude/launch.json`** (done): started and stopped
+- **Dev servers from `.claude/launch.json`**: started and stopped
   from the Server menu in the page's bar, or from the palette, each in a
   terminal of its own; the page opens when the port answers. A server that
   stops by itself keeps its terminal, with what it said, and starts there
@@ -87,7 +82,7 @@ the version comes out the section gets its date and the marks go.*
 
 ### Your own style
 
-- **Your `style.css`** (done): a CSS file in Keel's data folder changes the
+- **Your `style.css`**: a CSS file in Keel's data folder changes the
   whole interface: the palette's colours, the fonts, and the sizes,
   spacing, corners, borders and shadows of the window's pieces; pieces to
   hide, the sidebar on the right, panels attached to the window's edge.
@@ -105,22 +100,22 @@ the version comes out the section gets its date and the marks go.*
 
 ### The engine
 
-- **GPUI Kit 0.11 and GPUI 0.3.14** (done): folding by level ("Fold Level
+- **GPUI Kit 0.11 and GPUI 0.3.14**: folding by level ("Fold Level
   1" to 7, ⌘K ⌘1…7), macOS's Reduce motion in GPUI's own animations too,
   faster wrapping in large files, fixes for typing with Asian keyboards,
-  the first step towards VoiceOver. Keel weighs less: 146 MB 40 seconds
-  after starting, against 180 MB on 27 November.
+  the first step towards VoiceOver. Keel weighs less: 149 MB with a
+  project open, against 180 MB with 0.1.3, where VS Code uses 1,168 and
+  Cursor 1,596.
 
 ### To fix
 
-- **Claude's adapter starting by itself** (done): nothing in Keel starts
+- **Claude's adapter starting by itself**: nothing in Keel starts
   it unasked, and a test now leaves a window alone for a minute to check.
-- **A Keel that did not quit** (done) on the quit signal: it did not
+- **A Keel that did not quit** on the quit signal: it did not
   happen again. With the adapter on, Keel quits in under three seconds and
   the adapter ends with it.
-- **Buttons past the edge** (done) with a narrow Claude panel, in the bar
+- **Buttons past the edge** with a narrow Claude panel, in the bar
   of a change's tab, in the Git Graph and on the page of all changes.
-- **The defects of 0.1.3's tests by hand** (to do), when they come.
 
 *Moved to 0.1.5: "Resolve with Claude" on conflicts, GitHub Actions in the
 status bar, Mermaid diagrams and formulas in the Markdown preview.*

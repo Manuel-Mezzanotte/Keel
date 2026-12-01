@@ -5,22 +5,18 @@ da solo: le novità che mostra nell'aggiornamento vengono da qui, più brevi.
 
 *In English: [CHANGELOG.md](../CHANGELOG.md).*
 
-## 0.1.4 — in lavorazione
-
-*Il piano, con il perché di ogni voce, è in [PIANO-0.1.4.md](PIANO-0.1.4.md).
-Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
-`develop`. All'uscita la sezione prende la data e gli stati spariscono.*
+## 0.1.4 — 1° dicembre 2026
 
 ### Claude
 
-- **Più chat di Claude insieme** (fatto): nella stessa finestra, in una
+- **Più chat di Claude insieme**: nella stessa finestra, in una
   fila sopra la chat, ognuna con il suo stato: lavora, aspetta te (un
   permesso o il piano da approvare), ferma, finita da leggere. Una chat che
   non si vede va avanti, con i suoi permessi, la sua coda, i suoi punti di
   ritorno e le sue modifiche; passare da una all'altra non ferma niente, e
   quello che hai scritto nel campo resta alla sua chat. Gli avvisi dicono
   quale chat e la mostrano, e il Dock conta le chat che aspettano te.
-- **Un worktree per chat, se lo vuoi** (fatto): l'interruttore «In un
+- **Un worktree per chat, se lo vuoi**: l'interruttore «In un
   worktree» sotto il campo di una chat nuova, spento di serie. Col primo
   messaggio Keel crea il worktree in `.claude/worktrees/<nome>`, la stessa
   cartella di Claude Code, sul ramo `claude/<nome>` (il prefisso è nelle
@@ -31,7 +27,7 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
   l'apertura in una finestra sua e la chiusura (chiedendo prima; il ramo
   resta). Anche la vista Git elenca i worktree, e li crea, li apre e li
   toglie; nella palette c'è «Git: Nuovo worktree…».
-- **Rivedere meglio le modifiche** (fatto): Accetta e Rifiuta su ogni
+- **Rivedere meglio le modifiche**: Accetta e Rifiuta su ogni
   blocco di una modifica, accanto al commento: rifiutare rimette solo le
   sue righe. Una casella «Visto» su ogni file cambiato, come su GitHub,
   che si toglie quando Claude cambia di nuovo il file. Sotto ogni
@@ -41,7 +37,7 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
   tutto il ramo: ogni problema arriva sotto la sua riga, con il suo peso
   (importante, c'era già, dettaglio), e in un riquadro con «Correggi» e
   «Correggi tutto».
-- **L'adattatore nuovo, 0.113** (fatto): l'uscita di un comando riempie la
+- **L'adattatore nuovo, 0.113**: l'uscita di un comando riempie la
   sua riga mentre gira; il prossimo messaggio che Claude suggerisce compare
   in grigio nel campo vuoto, e Tab o → lo scrive (un interruttore nelle
   Impostazioni lo spegne, perché costa una richiesta a ogni turno); la
@@ -50,39 +46,39 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
   un modello che chiede crediti; `/plugin` è nel menu `/`. I livelli di
   ragionamento di ogni modello vengono dall'adattatore. I subagenti si vedono
   a parte, in «Cosa gira in sottofondo».
-- **Cercare nelle chat** (fatto), in quello che hai scritto e che Claude
+- **Cercare nelle chat**, in quello che hai scritto e che Claude
   ha risposto, non solo nei titoli: le parole trovate compaiono sotto il
   titolo. Le parole di una chat si tolgono una volta dal file di Claude
   Code e si tengono finché la chat non va avanti, così la ricerca è
   veloce anche tra centinaia di megabyte di chat.
-- **Una domanda a lato** (fatto): ⌘; o `/btw`, e Claude risponde dalla
+- **Una domanda a lato**: ⌘; o `/btw`, e Claude risponde dalla
   chat in un riquadro sopra il campo; né la domanda né la risposta entrano
   nella chat.
-- **Cosa gira in sottofondo** (fatto): i subagenti di Claude, ognuno con
+- **Cosa gira in sottofondo**: i subagenti di Claude, ognuno con
   il passo a cui è e lo stop, e i comandi mandati in sottofondo, finché
   non finiscono, in un riquadro. Le attività programmate di Claude Code
   restano righe della chat: l'adattatore non dà a Keel il modo di
   seguirle.
-- **Personalizza Claude** (fatto), in una scheda: i server MCP con il loro
+- **Personalizza Claude**, in una scheda: i server MCP con il loro
   stato, Riconnetti, Accendi e Spegni; le regole dei permessi (consenti,
   chiedi, nega) delle impostazioni di Claude Code, tue, del progetto e
   locali, da aggiungere e togliere; `CLAUDE.md`, da aprire o cominciare;
   gli hook.
-- **«Aggiungi a Claude» dalla vista Git** (fatto), col tasto destro su un
+- **«Aggiungi a Claude» dalla vista Git**, col tasto destro su un
   file cambiato.
-- **Una chat in una scheda dell'editor** (fatto), accanto al codice, e di
+- **Una chat in una scheda dell'editor**, accanto al codice, e di
   nuovo nel pannello.
 
 ### La pagina del progetto
 
-- **Scegli un elemento** (fatto): ⌘⇧S o il pulsante della barra, un clic su
+- **Scegli un elemento**: ⌘⇧S o il pulsante della barra, un clic su
   un pezzo della pagina, e nel messaggio a Claude entrano il suo selettore,
   l'HTML, il CSS che ha davvero e un'immagine solo di lui; con Maiusc più
   elementi; Esc smette.
-- **La console della pagina** (fatto): log, avvisi ed errori JavaScript in
+- **La console della pagina**: log, avvisi ed errori JavaScript in
   fondo alla scheda, con errori e avvisi contati nella sua testata e
   «Mostra a Claude» su ogni errore.
-- **I server di sviluppo da `.claude/launch.json`** (fatto): si avviano e si
+- **I server di sviluppo da `.claude/launch.json`**: si avviano e si
   fermano dal menu «Server» nella barra della pagina, o dalla palette,
   ognuno in un terminale suo; la pagina si apre quando la porta risponde.
   Un server che si ferma da solo tiene il suo terminale, con quello che ha
@@ -90,7 +86,7 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
 
 ### Lo stile personale
 
-- **Il tuo `style.css`** (fatto): un file CSS nella cartella dei dati di
+- **Il tuo `style.css`**: un file CSS nella cartella dei dati di
   Keel cambia tutta l'interfaccia: i colori della tavolozza, i caratteri, e
   misure, spazi, angoli, bordi e ombre dei pezzi della finestra; pezzi da
   nascondere, la barra laterale a destra, pannelli attaccati al bordo della
@@ -110,25 +106,24 @@ Ogni voce dice a che punto è: **(da fare)**, poi **(fatto)** quando è su
 
 ### Il motore
 
-- **GPUI Kit 0.11 e GPUI 0.3.14** (fatto): le pieghe per livello («Piega
+- **GPUI Kit 0.11 e GPUI 0.3.14**: le pieghe per livello («Piega
   al livello 1» fino a 7, ⌘K ⌘1…7), «Riduci movimento» di macOS anche nelle
   animazioni di GPUI, l'a capo più veloce nei file grandi, le correzioni
   della scrittura con le tastiere asiatiche, il primo passo verso VoiceOver.
-  Keel pesa meno: 146 MB 40 secondi dopo l'avvio, contro i 180 MB del 27
-  novembre.
+  Keel pesa meno: 149 MB con un progetto aperto, contro i 180 MB della
+  0.1.3, dove VS Code ne usa 1.168 e Cursor 1.596.
 
 ### Da correggere
 
-- **L'adattatore di Claude partito da solo** (fatto): in Keel niente lo
+- **L'adattatore di Claude partito da solo**: in Keel niente lo
   avvia senza che tu lo chieda, e ora un test lascia una finestra da sola
   per un minuto e controlla.
-- **Un Keel che non si chiudeva** (fatto) con il segnale di chiusura: non è
+- **Un Keel che non si chiudeva** con il segnale di chiusura: non è
   più successo. Con l'adattatore acceso Keel si chiude in meno di tre
   secondi, e l'adattatore finisce con lui.
-- **Pulsanti oltre il bordo** (fatto) con il pannello di Claude stretto,
+- **Pulsanti oltre il bordo** con il pannello di Claude stretto,
   nella barra della scheda di una modifica, nel Git Graph e nella pagina di
   tutte le modifiche.
-- **I difetti delle prove a mano della 0.1.3** (da fare), quando arrivano.
 
 *Passano alla 0.1.5: «Risolvi con Claude» sui conflitti, le azioni di
 GitHub nella barra di stato, i diagrammi Mermaid e le formule
