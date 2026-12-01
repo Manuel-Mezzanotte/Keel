@@ -52,6 +52,17 @@ pub(super) struct PageState {
     pub(super) forward: bool,
 }
 
+/// The most lines a page's console keeps: its last.
+const CONSOLE_LINES: usize = 500;
+
+/// A line of a page's console, or an error it did not catch.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ConsoleLine {
+    pub(super) level: web::Level,
+    pub(super) text: String,
+    pub(super) source: Option<String>,
+}
+
 /// An open page: WebKit's view (none in the tests, which have no window of
 /// macOS), its address field and what it shows.
 pub(super) struct WebPage {
@@ -59,6 +70,10 @@ pub(super) struct WebPage {
     pub(super) address: Entity<InputState>,
     pub(super) state: PageState,
     pub(super) width: PageWidth,
+    /// What its console said since it opened, the last lines.
+    pub(super) console: Vec<ConsoleLine>,
+    /// "Pick an element" is on.
+    pub(super) picking: bool,
     _events: Subscription,
 }
 
@@ -98,7 +113,10 @@ impl Workbench {
                 }
             },
         );
-        let view = host_view(window).and_then(web::WebView::new).map(Rc::new);
+        let listener = self.web_listener(&uri, window, cx);
+        let view = host_view(window)
+            .and_then(|host| web::WebView::new(host, listener))
+            .map(Rc::new);
         if let Some(view) = &view {
             view.load(&url);
         }
@@ -112,6 +130,8 @@ impl Workbench {
                     ..PageState::default()
                 },
                 width: PageWidth::Full,
+                console: Vec::new(),
+                picking: false,
                 _events: events,
             },
         );
@@ -124,6 +144,74 @@ impl Workbench {
         let column = self.active.min(self.panes.len().saturating_sub(1));
         self.open_in_pane(&uri, column, true, window, cx);
         self.watch_web_pages(cx);
+        cx.notify();
+    }
+
+    /// Where a page tells what it says: the window's channel, which brings
+    /// each event here with the uri of its tab.
+    fn web_listener(
+        &mut self,
+        uri: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> web::Listener {
+        let sender = match &self.web_events {
+            Some(sender) => sender.clone(),
+            None => {
+                let (sender, mut receiver) =
+                    futures::channel::mpsc::unbounded::<(String, web::PageEvent)>();
+                cx.spawn_in(window, async move |this, cx| {
+                    use futures::StreamExt as _;
+                    while let Some((uri, event)) = receiver.next().await {
+                        let gone = this
+                            .update_in(cx, |this, window, cx| {
+                                this.web_page_event(&uri, event, window, cx)
+                            })
+                            .is_err();
+                        if gone {
+                            break;
+                        }
+                    }
+                })
+                .detach();
+                self.web_events = Some(sender.clone());
+                sender
+            }
+        };
+        let uri = uri.to_owned();
+        Rc::new(move |event| {
+            let _ = sender.unbounded_send((uri.clone(), event));
+        })
+    }
+
+    /// What a page told.
+    pub(super) fn web_page_event(
+        &mut self,
+        uri: &str,
+        event: web::PageEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(page) = self.web_pages.get_mut(uri) else {
+            return;
+        };
+        match event {
+            web::PageEvent::Console {
+                level,
+                text,
+                source,
+            } => {
+                page.console.push(ConsoleLine {
+                    level,
+                    text,
+                    source,
+                });
+                let over = page.console.len().saturating_sub(CONSOLE_LINES);
+                page.console.drain(..over);
+            }
+            web::PageEvent::PickEnd => page.picking = false,
+            web::PageEvent::Pick { .. } => {}
+        }
         cx.notify();
     }
 

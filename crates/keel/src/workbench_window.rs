@@ -552,6 +552,8 @@ pub struct Workbench {
     next_web_page: u64,
     /// Reads the open pages' address and title while any is open.
     web_watch: Option<Task<()>>,
+    /// What the pages tell, by the uri of their tab, on its way here.
+    web_events: Option<futures::channel::mpsc::UnboundedSender<(String, web::PageEvent)>>,
     /// Claude Code as a conversation, on the right.
     agent_panel: agent_panel::AgentPanel,
     /// The file icon theme of `workbench.iconTheme`; none uses Keel's icons.
@@ -868,6 +870,7 @@ impl Workbench {
             web_pages: Default::default(),
             next_web_page: 0,
             web_watch: None,
+            web_events: None,
             icon_theme,
             agent_panel,
             extension_languages: Default::default(),
