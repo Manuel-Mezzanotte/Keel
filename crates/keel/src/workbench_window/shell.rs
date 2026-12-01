@@ -1342,6 +1342,9 @@ impl Workbench {
             }
             Backing::Page(super::settings_view::PageKind::Web) => symbol(IconName::Globe),
             Backing::Page(super::settings_view::PageKind::Customize) => symbol(IconName::Wrench),
+            Backing::Page(super::settings_view::PageKind::AgentChat) => {
+                symbol(IconName::MessageSquare)
+            }
             Backing::ExtensionDetails(_) => symbol(IconName::Blocks),
             Backing::Graph(_) => symbol(IconName::GitGraph),
             Backing::Results(_) => symbol(IconName::Search),
@@ -1909,6 +1912,9 @@ impl Workbench {
                             super::settings_view::PageKind::Customize => {
                                 self.render_customize_page(colors, cx)
                             }
+                            super::settings_view::PageKind::AgentChat => {
+                                self.render_agent_tab(colors, window, cx)
+                            }
                         }),
                         Some(Backing::Preview(tab)) => div()
                             .flex_1()
@@ -2312,8 +2318,29 @@ impl Workbench {
             AgentView::Terminal,
         );
         // The chat's own buttons, or the one that closes the terminal.
-        let actions: Option<AnyElement> = if showing_agent {
-            Some(self.render_agent_header_buttons(cx))
+        let actions: Option<AnyElement> = if showing_agent && !self.agent_in_tab() {
+            Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .child(self.render_agent_header_buttons(cx))
+                    .child(
+                        Button::new("agent-open-in-tab")
+                            .ghost()
+                            .small()
+                            .icon(Icon::new(IconName::ExternalLink))
+                            .tooltip(self.words(
+                                "Apri la chat in una scheda, accanto al codice",
+                                "Open the chat in a tab, beside the code",
+                            ))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_agent_in_tab(window, cx)
+                            })),
+                    )
+                    .into_any_element(),
+            )
+        } else if showing_agent {
+            None
         } else if running {
             Some(
                 Button::new("close-claude-code")
@@ -2390,7 +2417,15 @@ impl Workbench {
             .child(div().w(px(1.)).h(px(16.)).mx_0p5().bg(colors.border))
             .child(chat_switch)
             .child(terminal_switch);
+        let in_tab = self.agent_in_tab();
         let body = match (showing_agent, terminal) {
+            // The chat shows in one place at a time.
+            (true, _) if in_tab => div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .child(self.render_agent_elsewhere(colors, cx)),
             (true, _) => div()
                 .flex_1()
                 .min_h_0()
@@ -2860,6 +2895,7 @@ impl Render for Workbench {
         let root = self.agent_findings_actions(root, cx);
         let root = self.side_question_actions(root, cx);
         let root = self.customize_actions(root, cx);
+        let root = self.agent_tab_actions(root, cx);
         let root = self.web_preview_actions(root, cx);
         let root = self.editing_actions(root, cx);
         let root = self.find_actions(root, cx);

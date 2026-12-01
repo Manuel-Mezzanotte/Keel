@@ -2967,6 +2967,72 @@ mod tests {
         });
     }
 
+    /// The chat in a tab beside the code: the panel says where it is, a
+    /// message goes from the tab too, and back in the panel the tab closes.
+    #[gpui::test]
+    fn the_chat_goes_to_a_tab_and_back(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            language::register_grammars();
+            init(cx);
+        });
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        let path = std::path::absolute(project.path().join("booking.ts")).unwrap();
+        std::fs::write(&path, "const price = 90;\n").unwrap();
+        let document = Document::open(&path).unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(Some(document), test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench.layout.agent = true;
+            workbench
+        });
+        view.update_in(cx, |view, window, cx| view.open_agent(window, cx));
+        wait_until(cx, "the session", |cx| {
+            view.read_with(cx, |view, _| view.agent_panel.session.is_some())
+        });
+        send(&view, cx, "ciao");
+        wait_until(cx, "the answer", |cx| {
+            last_answer(&view, cx).as_deref() == Some("You said: ciao")
+        });
+        let draw = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+        };
+
+        view.update_in(cx, |view, window, cx| view.open_agent_in_tab(window, cx));
+        view.read_with(cx, |view, _| {
+            assert!(view.agent_in_tab());
+            assert!(!view.layout.agent);
+            assert_eq!(view.panes[view.active].uri, "keel-claude-chat:");
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("agent-tab").is_some());
+        // The panel, opened meanwhile, says where the chat is.
+        view.update(cx, |view, cx| {
+            view.layout.agent = true;
+            cx.notify();
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("agent-elsewhere").is_some());
+        // A message from the tab goes in the same chat.
+        send(&view, cx, "ancora");
+        wait_until(cx, "the answer in the tab", |cx| {
+            last_answer(&view, cx).as_deref() == Some("You said: ancora")
+        });
+
+        view.update_in(cx, |view, window, cx| view.agent_back_to_panel(window, cx));
+        view.read_with(cx, |view, _| {
+            assert!(!view.agent_in_tab());
+            assert!(view.layout.agent);
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("agent-tab").is_none());
+        assert!(cx.debug_bounds("agent-elsewhere").is_none());
+    }
+
     /// What runs in the background: a subagent in its own session, with
     /// the step it is at and its stop, and a command sent to the
     /// background until its terminal closes.

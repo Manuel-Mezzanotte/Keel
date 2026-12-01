@@ -19,6 +19,8 @@ pub(super) enum PageKind {
     Web,
     /// "Customize Claude": MCP servers, permissions, CLAUDE.md, hooks.
     Customize,
+    /// The chat of Claude, in a tab beside the code.
+    AgentChat,
 }
 
 impl PageKind {
@@ -29,6 +31,7 @@ impl PageKind {
             PageKind::Pulls => "keel-pulls:",
             PageKind::Web => "keel-web:",
             PageKind::Customize => "keel-claude-customize:",
+            PageKind::AgentChat => "keel-claude-chat:",
         }
     }
 }

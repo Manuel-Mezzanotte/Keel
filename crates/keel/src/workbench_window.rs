@@ -7,6 +7,7 @@ mod agent_findings;
 mod agent_panel;
 mod agent_review;
 mod agent_session;
+mod agent_tab;
 mod agent_view;
 mod background;
 mod blame;
@@ -126,6 +127,7 @@ use tabs::{Group, OpenAs};
 
 pub(crate) use agent_findings::{AskClaudeReview, AskClaudeReviewBranch};
 pub(crate) use agent_panel::{AddToAgent, NewAgentConversation, OpenAgent};
+pub(crate) use agent_tab::OpenAgentInTab;
 pub(crate) use blame::{ShowFileHistory, ToggleBlame};
 pub(crate) use bookmarks::{
     ClearBookmarks, ListBookmarks, NextBookmark, PreviousBookmark, ToggleBookmark,
@@ -1159,6 +1161,7 @@ impl Workbench {
                     .words("Personalizza Claude", "Customize Claude")
                     .to_owned();
             }
+            Backing::Page(settings_view::PageKind::AgentChat) => return self.agent_title(),
             _ => {}
         }
         if document.uri == crate::licenses::URI {
