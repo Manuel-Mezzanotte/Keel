@@ -418,7 +418,7 @@ impl Workbench {
                 div()
                     .flex()
                     .items_start()
-                    .child(div().flex_1().child(section(
+                    .child(div().flex_1().min_w_0().child(section(
                         self.words("Server MCP", "MCP Servers"),
                         self.words(
                             "Come li vede Claude in questo progetto. Riconnetti, Accendi e Spegni agiscono nella chat aperta.",
