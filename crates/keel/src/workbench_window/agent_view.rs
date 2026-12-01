@@ -576,6 +576,7 @@ impl Workbench {
             .and_then(|account| account.email.clone().or_else(|| account.label.clone()))
             .and_then(|name| name.chars().next())
             .map(|first| first.to_uppercase().to_string());
+        let customize = self.words("Personalizza Claude…", "Customize Claude…");
         let account_button = Button::new("agent-account")
             .ghost()
             .small()
@@ -631,6 +632,12 @@ impl Workbench {
                     );
                     menu = menu.separator();
                 }
+                menu = menu
+                    .item(PopupMenuItem::new(customize).on_click(|_, window, cx| {
+                        window
+                            .dispatch_action(Box::new(super::claude_customize::CustomizeClaude), cx)
+                    }))
+                    .separator();
                 if uses_key {
                     menu = menu.item(PopupMenuItem::new(strings.agent_forget_key).on_click(
                         |_, window, cx| {

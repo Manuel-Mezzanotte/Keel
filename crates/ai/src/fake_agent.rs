@@ -313,6 +313,11 @@ impl Fake {
                 .map(|(_, cwd, _)| cwd.clone())
                 .unwrap_or_default();
             format!("cwd: {cwd}")
+        } else if text.trim() == "/mcp" {
+            // The adapter's own list of the MCP servers.
+            "**MCP servers:** 2 (1 connected, 1 failed)\n\n**Failed**\n- `github`: Connection refused\n\n**Connected**\n- `files`: 3 tools".to_owned()
+        } else if let Some(action) = text.trim().strip_prefix("/mcp ") {
+            format!("Done: {action}.")
         } else if text.trim() == "/usage" {
             // Claude Code's own `/usage`, as the adapter writes it.
             "## Usage\n\n> Claude pro subscription usage\n\n### Limits\n\n**5-hour limit** — **74%** · Resets Nov 25, 2:10 PM GMT+1\n\n`███████████████░░░░░`\n\n**Weekly · all models** — **86%** · Resets Nov 29, 2:00 AM GMT+1\n\n---\n\n### This session\n\n| Cost | API time | Active |\n|:--|:--|:--|\n| $0.00 | 0s | 3s |\n".to_owned()

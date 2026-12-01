@@ -17,6 +17,8 @@ pub(super) enum PageKind {
     Pulls,
     /// A web page; each has its own uri, this one and a number.
     Web,
+    /// "Customize Claude": MCP servers, permissions, CLAUDE.md, hooks.
+    Customize,
 }
 
 impl PageKind {
@@ -26,6 +28,7 @@ impl PageKind {
             PageKind::Keybindings => "keel-keybindings:",
             PageKind::Pulls => "keel-pulls:",
             PageKind::Web => "keel-web:",
+            PageKind::Customize => "keel-claude-customize:",
         }
     }
 }

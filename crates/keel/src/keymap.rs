@@ -652,6 +652,12 @@ pub const COMMANDS: &[KeelCommand] = &[
         context: None,
     },
     KeelCommand {
+        id: "keel.agent.customize",
+        action: || Box::new(crate::workbench_window::CustomizeClaude),
+        default_key: None,
+        context: None,
+    },
+    KeelCommand {
         id: "keel.agent.sideQuestion",
         action: || Box::new(crate::workbench_window::AskSideQuestion),
         default_key: Some("cmd+;"),

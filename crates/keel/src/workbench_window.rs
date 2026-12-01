@@ -16,6 +16,7 @@ mod breakpoints;
 mod chat_search;
 mod chat_worktrees;
 mod claude_code;
+mod claude_customize;
 mod claude_diff;
 mod claude_ide;
 mod claude_inline;
@@ -134,6 +135,7 @@ pub(crate) use breakpoints::{
     EditBreakpointCondition, EditLogpoint, RemoveAllBreakpoints, ToggleBreakpoint,
 };
 pub(crate) use claude_code::{OpenClaudeCode, OpenClaudeCodeInPanel};
+pub(crate) use claude_customize::CustomizeClaude;
 pub(crate) use claude_diff::{AcceptProposedDiff, RejectProposedDiff};
 pub(crate) use claude_ide::InsertAtMention;
 pub(crate) use claude_inline::{InlineEditWithClaude, bindings as inline_edit_bindings};
@@ -1151,6 +1153,11 @@ impl Workbench {
             }
             Backing::Page(settings_view::PageKind::Web) => {
                 return self.web_page_title(&document.uri);
+            }
+            Backing::Page(settings_view::PageKind::Customize) => {
+                return self
+                    .words("Personalizza Claude", "Customize Claude")
+                    .to_owned();
             }
             _ => {}
         }

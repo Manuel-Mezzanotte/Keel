@@ -9,6 +9,7 @@
 //!   conversation from what it says.
 
 pub mod acp;
+pub mod customize;
 pub mod fake_agent;
 pub mod history;
 pub mod ide;

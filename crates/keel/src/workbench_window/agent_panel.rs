@@ -177,6 +177,8 @@ pub(super) struct AgentPanel {
     pub(super) chat_filter: Entity<InputState>,
     /// What the text of the chats gave for those words.
     pub(super) chat_search: super::chat_search::ChatSearch,
+    /// The page "Customize Claude".
+    pub(super) customize: super::claude_customize::Customize,
     /// A chat to open as soon as the agent is ready.
     pending_load: Option<String>,
     /// The `/` and `@` menus of the message box.
@@ -416,6 +418,7 @@ impl AgentPanel {
             show_chats: false,
             chat_filter,
             chat_search: Default::default(),
+            customize: Default::default(),
             pending_load: None,
             menus: ComposerMenus::default(),
             plan_usage: None,
@@ -888,6 +891,11 @@ impl Workbench {
                 }
                 // What a copy of a chat answers to a side question.
                 if method == "session/update" && self.side_question_update(&params) {
+                    cx.notify();
+                    return;
+                }
+                // What `/mcp` answers, for "Customize Claude".
+                if method == "session/update" && self.customize_update(&params) {
                     cx.notify();
                     return;
                 }

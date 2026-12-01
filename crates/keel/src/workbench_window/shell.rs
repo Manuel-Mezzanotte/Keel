@@ -1341,6 +1341,7 @@ impl Workbench {
                 symbol(IconName::Keyboard)
             }
             Backing::Page(super::settings_view::PageKind::Web) => symbol(IconName::Globe),
+            Backing::Page(super::settings_view::PageKind::Customize) => symbol(IconName::Wrench),
             Backing::ExtensionDetails(_) => symbol(IconName::Blocks),
             Backing::Graph(_) => symbol(IconName::GitGraph),
             Backing::Results(_) => symbol(IconName::Search),
@@ -1904,6 +1905,9 @@ impl Workbench {
                             }
                             super::settings_view::PageKind::Web => {
                                 self.render_web_page(&pane.uri, colors, window, cx)
+                            }
+                            super::settings_view::PageKind::Customize => {
+                                self.render_customize_page(colors, cx)
                             }
                         }),
                         Some(Backing::Preview(tab)) => div()
@@ -2855,6 +2859,7 @@ impl Render for Workbench {
         let root = self.agent_panel_actions(root, cx);
         let root = self.agent_findings_actions(root, cx);
         let root = self.side_question_actions(root, cx);
+        let root = self.customize_actions(root, cx);
         let root = self.web_preview_actions(root, cx);
         let root = self.editing_actions(root, cx);
         let root = self.find_actions(root, cx);
