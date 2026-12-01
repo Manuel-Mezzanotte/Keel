@@ -370,7 +370,7 @@ impl Workbench {
     }
 
     /// Claude answered: its lines go in place of the old ones, lit.
-    fn inline_answer(
+    pub(super) fn inline_answer(
         &mut self,
         answer: Result<String, String>,
         window: &mut Window,

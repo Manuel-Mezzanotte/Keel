@@ -1190,6 +1190,266 @@ fn shots() -> Vec<Shot> {
     shots
 }
 
+/// A file of the project the pictures are taken on.
+fn in_project(workbench: &Workbench, file: &str) -> PathBuf {
+    workbench
+        .project
+        .root
+        .clone()
+        .unwrap_or_default()
+        .join(file)
+}
+
+/// A window with nothing left from the pictures before: no tab, terminal,
+/// debugging, Claude's edit or dialog.
+fn tidy(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbench>) {
+    window.close_all_dialogs(cx);
+    if workbench.inline_edit.is_some() {
+        workbench.close_inline_edit(true, window, cx);
+    }
+    workbench.stop_debugging(window, cx);
+    for group in (0..workbench.groups.len()).rev() {
+        for tab in (0..workbench.groups[group].tabs.len()).rev() {
+            workbench.close_tab(group, tab, window, cx);
+        }
+    }
+    while !workbench.terminals.is_empty() {
+        workbench.remove_terminal(0, window, cx);
+    }
+    workbench.layout.panel = false;
+}
+
+/// The pictures of the README (`KEEL_SNAPSHOTS_SET=readme`), named as its
+/// files in `assets/readme`, on the project `scripts/demo-project.sh`
+/// writes: `scripts/readme-shots.sh` takes them.
+fn readme_shots() -> Vec<Shot> {
+    let mut shots = Vec::new();
+    // The window as it is used: the tree, the code, a terminal, Claude.
+    shots.push(shot("setup", |workbench, window, cx| {
+        set_theme("Mezzanotte", window, cx);
+        set_style(workbench, "floating", window, cx);
+        workbench.layout.show_side_view(SideView::Explorer);
+        workbench.layout.agent = true;
+        // The sidebar with the tree alone.
+        workbench.outline.collapsed = true;
+        workbench.npm_collapsed = true;
+        for file in [
+            "src/lib/wind.ts",
+            "src/lib/tide.test.ts",
+            "src/components/Leaderboard.tsx",
+        ] {
+            let path = in_project(workbench, file);
+            workbench.open_file(&path, window, cx);
+        }
+        workbench.show_terminal(window, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(1500))
+                .await;
+            this.update(cx, |this, cx| {
+                if let Some(view) = this.active_terminal_view().cloned() {
+                    view.update(cx, |view, _| view.run("python3 scripts/forecast.py"));
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }));
+    shots.push(shot("editor", |workbench, window, cx| {
+        workbench.focus_group(0, window, cx);
+        workbench.go_to(25, 14, window, cx);
+    }));
+    for (name, theme) in [
+        ("theme-nero", "Nero"),
+        ("theme-chiaro", "Chiaro"),
+        ("theme-mezzanotte", "Mezzanotte"),
+    ] {
+        shots.push(shot(name, move |_, window, cx| {
+            set_theme(theme, window, cx)
+        }));
+    }
+
+    // Groups beside and below.
+    shots.push(shot("split", |workbench, window, cx| {
+        window.close_all_dialogs(cx);
+        workbench.layout.agent = false;
+        workbench.layout.panel = false;
+        let group = workbench.active;
+        workbench.split_editor(group, super::tabs::Side::Right, window, cx);
+        let path = in_project(workbench, "core/src/handicap.rs");
+        workbench.open_file(&path, window, cx);
+        let group = workbench.active;
+        workbench.split_editor(group, super::tabs::Side::Below, window, cx);
+        let path = in_project(workbench, "scripts/forecast.py");
+        workbench.open_file(&path, window, cx);
+    }));
+    shots.push(shot("unsplit", |workbench, window, cx| {
+        for group in (1..workbench.groups.len()).rev() {
+            for tab in (0..workbench.groups[group].tabs.len()).rev() {
+                workbench.close_tab(group, tab, window, cx);
+            }
+        }
+    }));
+
+    // Cmd+I: the lines Claude wrote, to keep or put back.
+    let select_clears_bar = |workbench: &mut Workbench, cx: &mut Context<Workbench>| {
+        if let Some(editor) = workbench.active_editor() {
+            let text = editor.read(cx).value().to_string();
+            let start = text.find("export function clearsBar").unwrap_or(0);
+            editor.update(cx, |editor, cx| {
+                editor.set_selected_range(start..text.len(), cx)
+            });
+        }
+    };
+    shots.push(shot("claude-ask", move |workbench, window, cx| {
+        workbench.layout.agent = true;
+        let path = in_project(workbench, "src/lib/tide.ts");
+        workbench.open_file(&path, window, cx);
+        select_clears_bar(workbench, cx);
+        workbench.start_inline_edit(window, cx);
+        if let Some(edit) = &workbench.inline_edit {
+            edit.input.update(cx, |input, cx| {
+                input.set_value("Say by how much it clears, not just whether", window, cx)
+            });
+        }
+    }));
+    shots.push(shot("claude", move |workbench, window, cx| {
+        let path = in_project(workbench, "src/lib/tide.ts");
+        workbench.open_file(&path, window, cx);
+        if workbench.inline_edit.is_none() {
+            select_clears_bar(workbench, cx);
+            workbench.start_inline_edit(window, cx);
+        }
+        workbench.inline_answer(
+            Ok(
+                "export function clearance(draught: number, hour: number, bar = 1.1): number {\n  \
+                const water = tideAt(hour) + bar;\n  \
+                return Number((water - draught - 0.3).toFixed(2));\n}\n"
+                    .to_owned(),
+            ),
+            window,
+            cx,
+        );
+    }));
+    shots.push(shot("claude-undo", |workbench, window, cx| {
+        workbench.close_inline_edit(true, window, cx);
+    }));
+
+    // A file of tests, with their outcomes.
+    shots.push(shot("tests", |workbench, window, cx| {
+        tidy(workbench, window, cx);
+        workbench.layout.agent = false;
+        let path = in_project(workbench, "core/src/handicap.rs");
+        workbench.open_file(&path, window, cx);
+        // The tests in view, each with its outcome.
+        workbench.go_to(34, 1, window, cx);
+        workbench.run_file_tests(window, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(3000))
+                .await;
+            this.update(cx, |this, cx| {
+                this.layout.show_panel_view(PanelView::Tests);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }));
+
+    // The changes, and the graph.
+    shots.push(shot("changes", |workbench, window, cx| {
+        tidy(workbench, window, cx);
+        workbench.layout.agent = false;
+        workbench.layout.show_side_view(SideView::SourceControl);
+        workbench.open_change(
+            "src/components/Leaderboard.tsx",
+            source_control::Section::Changes,
+            window,
+            cx,
+        );
+    }));
+    shots.push(shot("graph", |workbench, window, cx| {
+        workbench.open_git_graph(window, cx);
+    }));
+
+    // Search results in a tab.
+    shots.push(shot("search", |workbench, window, cx| {
+        tidy(workbench, window, cx);
+        workbench.layout.show_side_view(SideView::Search);
+        let query = workbench.search.query.clone();
+        query.update(cx, |query, cx| query.set_value("corrected", window, cx));
+        workbench.run_search(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(900))
+                .await;
+            this.update_in(cx, |this, window, cx| this.open_search_results(window, cx))
+                .ok();
+        })
+        .detach();
+    }));
+
+    // Stopped at a breakpoint, in the Rust of the project. The console
+    // stays closed: lldb's first lines there name the home's toolchain.
+    shots.push(shot("debug", |workbench, window, cx| {
+        tidy(workbench, window, cx);
+        let path = in_project(workbench, "core/src/main.rs");
+        workbench.open_file(&path, window, cx);
+        workbench.go_to(14, 1, window, cx);
+        workbench.toggle_breakpoint(&path, 13, cx);
+        workbench.add_watch("knots".to_owned(), cx);
+        workbench.layout.show_side_view(SideView::Debug);
+        workbench.start_named("Classification", false, window, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            for _ in 0..8 {
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.layout.panel = false;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }));
+    shots.push(shot("debug-end", |workbench, window, cx| {
+        workbench.stop_debugging(window, cx);
+    }));
+
+    // The pull requests, from the `gh` in the path.
+    shots.push(shot("pulls", |workbench, window, cx| {
+        tidy(workbench, window, cx);
+        workbench.layout.show_side_view(SideView::SourceControl);
+        workbench.open_pull_requests(window, cx);
+    }));
+
+    // A command that failed, and what to do about it: the dev server, on a
+    // port the script keeps busy.
+    shots.push(shot("terminal", |workbench, window, cx| {
+        tidy(workbench, window, cx);
+        workbench.layout.show_side_view(SideView::Explorer);
+        let path = in_project(workbench, "src/components/Leaderboard.tsx");
+        workbench.open_file(&path, window, cx);
+        workbench.show_terminal(window, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(900))
+                .await;
+            this.update(cx, |this, cx| {
+                if let Some(view) = this.active_terminal_view().cloned() {
+                    view.update(cx, |view, _| view.run("npm run dev"));
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }));
+    shots
+}
+
 /// Draws a frame, so that what changed starts moving.
 fn draw(handle: AnyWindowHandle, cx: &mut AsyncApp) {
     let _ = cx.update_window(handle, |_, window, cx| {
@@ -1283,7 +1543,12 @@ pub(crate) fn run(out: PathBuf, project: Option<PathBuf>, file: Option<PathBuf>)
                 .filter(|word| !word.is_empty())
                 .map(str::to_owned)
                 .collect();
-            for shot in shots() {
+            // `KEEL_SNAPSHOTS_SET=readme`: the README's, on the demo project.
+            let shots = match std::env::var("KEEL_SNAPSHOTS_SET").as_deref() {
+                Ok("readme") => readme_shots(),
+                _ => shots(),
+            };
+            for shot in shots {
                 // Esc first, outside the window's own update: it closes a
                 // menu the last picture left open.
                 let _ = cx.update_window(handle, |_, window, cx| {

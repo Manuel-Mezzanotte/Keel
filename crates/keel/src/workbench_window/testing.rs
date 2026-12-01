@@ -815,7 +815,7 @@ impl Workbench {
         }
     }
 
-    fn run_file_tests(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn run_file_tests(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self
             .panes
             .get(self.active)
