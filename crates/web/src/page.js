@@ -170,5 +170,19 @@
     box = null;
     if (tell) post({ kind: "pick-end" });
   };
+  // ⌘⇧S in the page: picking starts here, and Keel knows.
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.metaKey && event.shiftKey && (event.key === "s" || event.key === "S")) {
+        swallow(event);
+        if (!picking) {
+          start();
+          post({ kind: "pick-start" });
+        }
+      }
+    },
+    true,
+  );
   window.__keel = { pick: (on) => (on ? start() : stop(false)) };
 })();

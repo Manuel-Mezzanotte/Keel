@@ -76,6 +76,7 @@ gpui_kit_assets::icon_assets!(
         ExternalLink,
         Undo2,
         Wrench,
+        SquareDashedMousePointer,
         SquareCode,
         FolderCog,
         Languages,

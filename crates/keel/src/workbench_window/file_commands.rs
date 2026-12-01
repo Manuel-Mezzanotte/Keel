@@ -45,13 +45,21 @@ impl Workbench {
 
     /// Saves the file in view under another name; the tab follows the new
     /// file, and the old one stays as it was on disk.
-    fn save_active_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn save_active_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(uri) = self.panes.get(self.active).map(|pane| pane.uri.clone()) else {
             return;
         };
         let Some(document) = self.documents.get(&uri) else {
             return;
         };
+        // A page is no file: ⌘⇧S there picks an element for Claude.
+        if matches!(
+            document.backing,
+            Backing::Page(super::settings_view::PageKind::Web)
+        ) {
+            self.start_page_pick(&uri, cx);
+            return;
+        }
         if !matches!(document.backing, Backing::File(_) | Backing::Untitled) {
             return;
         }

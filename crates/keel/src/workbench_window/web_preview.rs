@@ -55,6 +55,16 @@ pub(super) struct PageState {
 /// The most lines a page's console keeps: its last.
 const CONSOLE_LINES: usize = 500;
 
+/// An element picked in a page, for Claude.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct PickedElement {
+    pub(super) selector: String,
+    pub(super) html: String,
+    pub(super) css: String,
+    /// Where it stands in the page, `x, y, width, height`, in points.
+    pub(super) rect: [f64; 4],
+}
+
 /// A line of a page's console, or an error it did not catch.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ConsoleLine {
@@ -192,7 +202,7 @@ impl Workbench {
         &mut self,
         uri: &str,
         event: web::PageEvent,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(page) = self.web_pages.get_mut(uri) else {
@@ -212,10 +222,108 @@ impl Workbench {
                 let over = page.console.len().saturating_sub(CONSOLE_LINES);
                 page.console.drain(..over);
             }
+            web::PageEvent::PickStart => page.picking = true,
             web::PageEvent::PickEnd => page.picking = false,
-            web::PageEvent::Pick { .. } => {}
+            web::PageEvent::Pick {
+                selector,
+                html,
+                css,
+                rect,
+                more,
+            } => {
+                if !more {
+                    page.picking = false;
+                }
+                let picked = PickedElement {
+                    selector,
+                    html,
+                    css,
+                    rect,
+                };
+                self.element_to_claude(uri, picked, window, cx);
+            }
         }
         cx.notify();
+    }
+
+    /// "Pick an element" on or off, from the bar.
+    pub(super) fn toggle_page_pick(&mut self, uri: &str, cx: &mut Context<Self>) {
+        let Some(page) = self.web_pages.get_mut(uri) else {
+            return;
+        };
+        page.picking = !page.picking;
+        if let Some(view) = &page.view {
+            view.pick(page.picking);
+            if page.picking {
+                view.focus();
+            }
+        }
+        cx.notify();
+    }
+
+    /// ⌘⇧S on a page: picking starts, if it was not on. (On a file it
+    /// is Save As: a page is no file.)
+    pub(super) fn start_page_pick(&mut self, uri: &str, cx: &mut Context<Self>) {
+        if self.web_pages.get(uri).is_some_and(|page| !page.picking) {
+            self.toggle_page_pick(uri, cx);
+        }
+    }
+
+    /// A picked element goes to Claude: its selector, HTML and CSS in the
+    /// message box, after what is written there, and a picture of it alone
+    /// with the message.
+    pub(super) fn element_to_claude(
+        &mut self,
+        uri: &str,
+        picked: PickedElement,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(page) = self.web_pages.get(uri) else {
+            return;
+        };
+        let mut text = self
+            .words(
+                "Questo elemento della pagina `{url}`: `{selector}`",
+                "This element of the page `{url}`: `{selector}`",
+            )
+            .replace("{url}", &page.state.url)
+            .replace("{selector}", &picked.selector);
+        text.push_str(&format!("\n\n```html\n{}\n```", picked.html.trim()));
+        if !picked.css.trim().is_empty() {
+            text.push_str(&format!("\n\n```css\n{}\n```", picked.css.trim()));
+        }
+        let view = page.view.clone();
+        self.add_to_agent_message(&text, window, cx);
+        // Its picture, as a pasted screenshot is.
+        let (Some(view), Some(folder)) = (
+            view,
+            self.data_dir
+                .as_ref()
+                .map(|data| data.join("pasted-images")),
+        ) else {
+            return;
+        };
+        let (sender, picture) = futures::channel::oneshot::channel();
+        view.snapshot_rect(picked.rect, move |png| {
+            let _ = sender.send(png);
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Some(png)) = picture.await else {
+                return;
+            };
+            this.update_in(cx, |this, window, cx| {
+                if std::fs::create_dir_all(&folder).is_err() {
+                    return;
+                }
+                let path = super::clipboard_history::free_image_name(&folder, "png");
+                if std::fs::write(&path, png).is_ok() {
+                    this.add_paths_to_agent(vec![path], window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Adds `text` to the message box of Claude, after what is written
@@ -713,6 +821,19 @@ impl Workbench {
                 PageWidth::Phone,
             ))
             .child(div().w(px(1.)).h(px(16.)).mx_0p5().bg(colors.border))
+            .child({
+                let pick_uri = uri.to_owned();
+                button(
+                    "web-pick",
+                    IconName::SquareDashedMousePointer,
+                    self.words(
+                        "Scegli un elemento per Claude (⌘⇧S); con Maiusc, più di uno",
+                        "Pick an element for Claude (⌘⇧S); with Shift, more than one",
+                    ),
+                )
+                .selected(page.picking)
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_page_pick(&pick_uri, cx)))
+            })
             .child(
                 button("web-claude", IconName::Camera, strings.web_show_claude).on_click(
                     cx.listener(move |this, _, window, cx| {
@@ -932,5 +1053,72 @@ mod console_tests {
                 format!("line {}", CONSOLE_LINES + 19)
             );
         });
+    }
+
+    /// Picking: started in the page or with ⌘⇧S on its tab, each element
+    /// in the message box with its selector, HTML and CSS, more of them
+    /// with Shift.
+    #[gpui::test]
+    fn picked_elements_go_to_claudes_message(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            init(cx);
+        });
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut workbench = Workbench::new(None, test_settings(), None, window, cx);
+            workbench.agent_panel.fake = true;
+            workbench
+        });
+        view.update_in(cx, |view, window, cx| {
+            view.open_web_page("localhost:5199", window, cx)
+        });
+        let uri = view.read_with(cx, |view, _| view.web_pages.keys().next().unwrap().clone());
+        // ⌘⇧S on the page's tab: not Save As, but picking.
+        view.update_in(cx, |view, window, cx| view.save_active_as(window, cx));
+        assert!(view.read_with(cx, |view, _| view.web_pages[&uri].picking));
+        let pick = |selector: &str, more: bool| web::PageEvent::Pick {
+            selector: selector.to_owned(),
+            html: format!(
+                "<button id=\"{}\">Go</button>",
+                selector.trim_start_matches('#')
+            ),
+            css: "color: rgb(255, 0, 0);".to_owned(),
+            rect: [10., 20., 80., 32.],
+            more,
+        };
+        view.update_in(cx, |view, window, cx| {
+            view.web_page_event(&uri, pick("#go", true), window, cx);
+        });
+        assert!(view.read_with(cx, |view, _| view.web_pages[&uri].picking));
+        view.update_in(cx, |view, window, cx| {
+            view.web_page_event(&uri, pick("#stop", false), window, cx);
+        });
+        let message = view.read_with(cx, |view, cx| {
+            assert!(!view.web_pages[&uri].picking);
+            view.agent_panel.input.read(cx).value().to_string()
+        });
+        assert!(
+            message.contains("`http://localhost:5199`: `#go`"),
+            "{message}"
+        );
+        assert!(
+            message.contains("```html\n<button id=\"go\">Go</button>\n```"),
+            "{message}"
+        );
+        assert!(
+            message.contains("```css\ncolor: rgb(255, 0, 0);\n```"),
+            "{message}"
+        );
+        assert!(message.contains("`#stop`"), "{message}");
+        // Started in the page itself.
+        view.update_in(cx, |view, window, cx| {
+            view.web_page_event(&uri, web::PageEvent::PickStart, window, cx);
+        });
+        assert!(view.read_with(cx, |view, _| view.web_pages[&uri].picking));
+        view.update_in(cx, |view, window, cx| {
+            view.web_page_event(&uri, web::PageEvent::PickEnd, window, cx);
+        });
+        assert!(!view.read_with(cx, |view, _| view.web_pages[&uri].picking));
     }
 }

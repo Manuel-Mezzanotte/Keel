@@ -144,6 +144,28 @@ fn main() {
     let png = picture.borrow_mut().take().flatten().expect("a picture");
     assert!(png.starts_with(b"\x89PNG"), "a PNG");
     println!("picture: {} bytes", png.len());
+
+    // ⌘⇧S in the page starts picking; with Shift it goes on; Esc ends it.
+    events.borrow_mut().clear();
+    view.evaluate(
+        "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', metaKey: true, shiftKey: true, bubbles: true }));\
+         const again = document.getElementById('go');\
+         again.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));\
+         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));",
+    );
+    run_until("Esc", &|events| events.contains(&PageEvent::PickEnd));
+    let kinds: Vec<&str> = events
+        .borrow()
+        .iter()
+        .map(|event| match event {
+            PageEvent::PickStart => "start",
+            PageEvent::Pick { more: true, .. } => "pick-more",
+            PageEvent::Pick { .. } => "pick",
+            PageEvent::PickEnd => "end",
+            PageEvent::Console { .. } => "console",
+        })
+        .collect();
+    assert_eq!(kinds, ["start", "pick-more", "end"]);
     println!("ok");
 }
 

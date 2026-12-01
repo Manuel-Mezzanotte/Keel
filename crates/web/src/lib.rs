@@ -47,6 +47,8 @@ pub enum PageEvent {
         rect: [f64; 4],
         more: bool,
     },
+    /// Picking started in the page itself, with ⌘⇧S.
+    PickStart,
     /// Picking ended, by Esc or a pick without Shift.
     PickEnd,
 }
@@ -83,6 +85,7 @@ impl PageEvent {
                     more: value["more"].as_bool().unwrap_or(false),
                 })
             }
+            "pick-start" => Some(PageEvent::PickStart),
             "pick-end" => Some(PageEvent::PickEnd),
             _ => None,
         }
@@ -164,6 +167,10 @@ mod tests {
         assert_eq!(
             PageEvent::parse(r#"{"kind":"pick-end"}"#),
             Some(PageEvent::PickEnd)
+        );
+        assert_eq!(
+            PageEvent::parse(r#"{"kind":"pick-start"}"#),
+            Some(PageEvent::PickStart)
         );
         assert_eq!(PageEvent::parse(r#"{"kind":"other"}"#), None);
         assert_eq!(PageEvent::parse("not json"), None);
