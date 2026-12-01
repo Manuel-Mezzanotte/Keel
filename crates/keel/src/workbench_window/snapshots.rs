@@ -502,6 +502,88 @@ fn shots() -> Vec<Shot> {
             workbench.layout.show_side_view(SideView::Explorer);
             cx.notify();
         }));
+        // The project's page: its console with an error for Claude, and a
+        // server of .claude/launch.json that runs (none is started).
+        shots.push(shot(name("web-page"), |workbench, window, cx| {
+            workbench.layout.panel = false;
+            workbench.open_web_page("localhost:5199", window, cx);
+            let Some(uri) = workbench.web_pages.keys().next().cloned() else {
+                return;
+            };
+            let said = [
+                (web::Level::Log, "[vite] connected.", None),
+                (
+                    web::Level::Warning,
+                    "Each child in a list should have a unique \"key\" prop.",
+                    None,
+                ),
+                (
+                    web::Level::Error,
+                    "TypeError: Cannot read properties of undefined (reading 'price')\n    at Total (http://localhost:5199/src/Total.tsx:12:31)",
+                    Some("http://localhost:5199/src/Total.tsx:12:31"),
+                ),
+                (web::Level::Debug, "render 4 ms", None),
+            ];
+            for (level, text, source) in said {
+                workbench.web_page_event(
+                    &uri,
+                    web::PageEvent::Console {
+                        level,
+                        text: text.to_owned(),
+                        source: source.map(str::to_owned),
+                    },
+                    window,
+                    cx,
+                );
+            }
+            if let Some(page) = workbench.web_pages.get_mut(&uri) {
+                page.console_open = true;
+            }
+            if let Some(terminal) = workbench.terminals.first().map(|tab| tab.view.clone()) {
+                workbench.pretend_dev_server("site", &terminal);
+            }
+            cx.notify();
+        }));
+        // Its «Server» menu, open: a click where the button stands, from
+        // the right of the bar above the page.
+        shots.push(shot(name("web-servers"), |workbench, window, cx| {
+            let Some(room) = workbench
+                .web_pages
+                .values()
+                .next()
+                .and_then(|page| page.room.get())
+            else {
+                return;
+            };
+            let position = point(room.right() - px(225.), room.top() - px(20.));
+            window.dispatch_event(
+                gpui::PlatformInput::MouseDown(gpui::MouseDownEvent {
+                    button: gpui::MouseButton::Left,
+                    position,
+                    modifiers: Default::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+                cx,
+            );
+            window.dispatch_event(
+                gpui::PlatformInput::MouseUp(gpui::MouseUpEvent {
+                    button: gpui::MouseButton::Left,
+                    position,
+                    modifiers: Default::default(),
+                    click_count: 1,
+                }),
+                cx,
+            );
+        }));
+        shots.push(shot(name("after-web"), |workbench, window, cx| {
+            workbench.dev_servers.clear();
+            let pages: Vec<String> = workbench.web_pages.keys().cloned().collect();
+            for uri in pages {
+                workbench.close_document_tabs(&uri, window, cx);
+            }
+            cx.notify();
+        }));
     }
     // The Claude panel: its start with the project's real chats, read
     // from disk, then a chat with the tests' fake agent, so nothing is

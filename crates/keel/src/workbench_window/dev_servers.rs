@@ -570,6 +570,19 @@ impl Workbench {
             })
     }
 
+    /// A server that runs in `terminal`, for the snapshots: none starts.
+    #[cfg(feature = "snapshots")]
+    pub(super) fn pretend_dev_server(&mut self, name: &str, terminal: &Entity<TerminalView>) {
+        self.dev_servers.push(DevServer {
+            name: name.to_owned(),
+            command: String::new(),
+            terminal: terminal.downgrade(),
+            running: true,
+            ready: true,
+            _waiting: None,
+        });
+    }
+
     pub(super) fn dev_server_actions(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         root.on_action(cx.listener(|this, action: &StartDevServer, window, cx| {
             this.start_dev_server(&action.name, action.page.clone(), window, cx)

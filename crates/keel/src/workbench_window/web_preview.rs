@@ -89,6 +89,9 @@ pub(super) struct WebPage {
     /// A menu of its bar is open, where the page stands: the page gives
     /// way, as it does to a dialog.
     pub(super) covered: bool,
+    /// Where the page stood when last drawn, for the snapshots' clicks.
+    #[cfg(feature = "snapshots")]
+    pub(super) room: Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
     _events: Subscription,
 }
 
@@ -149,6 +152,8 @@ impl Workbench {
                 console_open: false,
                 picking: false,
                 covered: false,
+                #[cfg(feature = "snapshots")]
+                room: Rc::default(),
                 _events: events,
             },
         );
@@ -881,8 +886,12 @@ impl Workbench {
         let view = page.view.clone();
         let width = page.width.points();
         let covered = page.covered;
+        #[cfg(feature = "snapshots")]
+        let stood = page.room.clone();
         let room = canvas(
             move |bounds, window, cx| {
+                #[cfg(feature = "snapshots")]
+                stood.set(Some(bounds));
                 let Some(view) = &view else { return };
                 if covered || window.has_active_dialog(cx) {
                     view.set_visible(false);
