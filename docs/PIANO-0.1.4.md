@@ -1,6 +1,6 @@
 # Keel 0.1.4 — proposta
 
-*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre, la 4, la 5 e la 6 (l'uscita) il 1° dicembre**, su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
+*Scritto il 29 novembre 2026, sulla 0.1.3. Stato: **accettata il 29 novembre**, con le scelte di serie e in più lo stile personale (punto 10, in CSS); i punti 6 e 8 passano alla 0.1.5, tranne i worktree della vista Git. **Sottofasi 1 e 2 fatte il 29 novembre, la 3 il 30 novembre, la 4, la 5 e la 6 (l'uscita) il 1° dicembre**; **la 0.1.4 è uscita il 1° dicembre** (build 6, tag `v0.1.4`), su `develop`, con le prove a mano ancora da fare, che l'autore farà a versione finita (vedi «Com'è andata»); le altre partono col via dell'autore. Le voci sono anche in `CHANGELOG.md` e `docs/CHANGELOG.it.md`, segnate «da fare» o «fatto».*
 
 Da dove viene:
 - **le ultime versioni dei concorrenti**, lette sulle loro pagine ufficiali il 29 novembre:
@@ -642,7 +642,9 @@ Con lo schermo spento la misura non vale: macOS non disegna le finestre, e Keel 
 1. Mentre Claude lavora, il segno che respira e le rotelline si muovono a 12 fotogrammi al secondo: devono sembrare fluidi, o quasi.
 2. In Monitoraggio Attività, mentre Claude lavora, Keel resta intorno al 5% di CPU.
 
-**Resta**, con l'autore: `scripts/release.sh 0.1.4 target/release-notes-0.1.4.md` con la VPN accesa (il codice di verifica lo scrive l'autore); poi, quando lo chiede l'autore, il push di `develop` e del tag, e di KeelSite su `main` per pubblicare il sito.
+**Il rilascio** (`947de1d`, tag `v0.1.4`): Keel 0.1.4, build 6, è su keel.mezzalab.eu dal 1° dicembre alle 15:56, con il DMG e lo `.zip` dell'aggiornamento (40 MB), che lo script ha riscaricato e controllato come fa Keel; la 0.1.3 resta come versione precedente. Il primo tentativo non ha raggiunto il mini PC (connessione scaduta) e lo script si è fermato senza cambiare niente; il secondo è andato.
+
+**Resta**, quando lo chiede l'autore: il push di `develop` e del tag, e di KeelSite su `main`, che pubblica la pagina delle novità e i numeri nuovi; il film del README (`film/out/keel-film-*-github.mp4` di KeelSite) da ricaricare su GitHub.
 
 ## Fonti
 
