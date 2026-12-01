@@ -700,6 +700,12 @@ pub const COMMANDS: &[KeelCommand] = &[
         context: None,
     },
     KeelCommand {
+        id: "keel.preview.servers",
+        action: || Box::new(crate::workbench_window::ChooseDevServer),
+        default_key: None,
+        context: None,
+    },
+    KeelCommand {
         id: "keel.agent.addToConversation",
         action: || Box::new(AddToAgent),
         default_key: None,

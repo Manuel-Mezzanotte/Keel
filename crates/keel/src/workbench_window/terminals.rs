@@ -222,6 +222,7 @@ impl Workbench {
             TerminalViewEvent::CommandFinished(command) => {
                 self.test_command_finished(view, command, cx);
                 self.task_command_finished(view, command, cx);
+                self.dev_server_command_finished(view, command, cx);
                 self.terminal_command_finished(view, command, window, cx)
             }
             TerminalViewEvent::AskClaude(prompt) => self.ask_claude(prompt.clone(), window, cx),
@@ -302,7 +303,12 @@ impl Workbench {
 
     /// Closes a terminal, ending its shell. With the last one the panel
     /// closes too.
-    fn remove_terminal(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn remove_terminal(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if index >= self.terminals.len() {
             return;
         }

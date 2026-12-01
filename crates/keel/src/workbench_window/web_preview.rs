@@ -86,6 +86,9 @@ pub(super) struct WebPage {
     pub(super) console_open: bool,
     /// "Pick an element" is on.
     pub(super) picking: bool,
+    /// A menu of its bar is open, where the page stands: the page gives
+    /// way, as it does to a dialog.
+    pub(super) covered: bool,
     _events: Subscription,
 }
 
@@ -145,6 +148,7 @@ impl Workbench {
                 console: Vec::new(),
                 console_open: false,
                 picking: false,
+                covered: false,
                 _events: events,
             },
         );
@@ -568,6 +572,23 @@ impl Workbench {
             .into_any_element()
     }
 
+    /// Opens `url` in the page `uri`, and shows it in its bar.
+    pub(super) fn show_web_address(
+        &mut self,
+        uri: &str,
+        url: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(page) = self.web_pages.get(uri) else {
+            return;
+        };
+        let shown = web::address(url);
+        page.address
+            .update(cx, |input, cx| input.set_value(shown, window, cx));
+        self.open_typed_address(uri, url, cx);
+    }
+
     /// The address typed in the bar, opened.
     fn open_typed_address(&mut self, uri: &str, typed: &str, cx: &mut Context<Self>) {
         let Some(page) = self.web_pages.get_mut(uri) else {
@@ -749,6 +770,7 @@ impl Workbench {
                 .icon(Icon::new(icon))
                 .tooltip(tooltip)
         };
+        let servers = self.render_dev_server_menu(uri, cx);
         let width_button =
             |id: &'static str, icon: IconName, tooltip: &'static str, width: PageWidth| {
                 let page_uri = uri.to_owned();
@@ -802,6 +824,7 @@ impl Workbench {
                     .min_w_0()
                     .child(Input::new(&page.address).small()),
             )
+            .child(servers)
             .child(width_button(
                 "web-full",
                 IconName::Monitor,
@@ -853,14 +876,15 @@ impl Workbench {
                 )
                 .on_click(move |_, _, cx| cx.open_url(&url)),
             );
-        // The room the page stands in. While a dialog of Keel's is open the
-        // page stays hidden: it would be drawn over it.
+        // The room the page stands in. While a dialog of Keel's or a menu of
+        // the bar is open the page stays hidden: it would be drawn over it.
         let view = page.view.clone();
         let width = page.width.points();
+        let covered = page.covered;
         let room = canvas(
             move |bounds, window, cx| {
                 let Some(view) = &view else { return };
-                if window.has_active_dialog(cx) {
+                if covered || window.has_active_dialog(cx) {
                     view.set_visible(false);
                     return;
                 }

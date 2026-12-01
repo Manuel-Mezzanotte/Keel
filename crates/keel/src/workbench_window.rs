@@ -29,6 +29,7 @@ mod contributions;
 mod debug;
 mod debug_config;
 mod debug_view;
+mod dev_servers;
 mod diff_edit;
 mod diff_model;
 mod diff_pane;
@@ -154,6 +155,7 @@ pub(crate) use debug::{
     DebugSelectAndStart, DebugStart, DebugStepInto, DebugStepOut, DebugStepOver, DebugStop,
     DebugWatchSelection, ShowDebug, ToggleDebugConsole,
 };
+pub(crate) use dev_servers::ChooseDevServer;
 pub(crate) use diff_edit::bindings as diff_edit_bindings;
 pub(crate) use diff_view::{NextDiffChange, OpenAllChanges, PreviousDiffChange};
 pub(crate) use extensions_view::{
@@ -554,6 +556,8 @@ pub struct Workbench {
     web_watch: Option<Task<()>>,
     /// What the pages tell, by the uri of their tab, on its way here.
     web_events: Option<futures::channel::mpsc::UnboundedSender<(String, web::PageEvent)>>,
+    /// The servers of `.claude/launch.json` started from here.
+    dev_servers: Vec<dev_servers::DevServer>,
     /// Claude Code as a conversation, on the right.
     agent_panel: agent_panel::AgentPanel,
     /// The file icon theme of `workbench.iconTheme`; none uses Keel's icons.
@@ -871,6 +875,7 @@ impl Workbench {
             next_web_page: 0,
             web_watch: None,
             web_events: None,
+            dev_servers: Vec::new(),
             icon_theme,
             agent_panel,
             extension_languages: Default::default(),

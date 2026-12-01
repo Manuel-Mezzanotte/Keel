@@ -28,6 +28,7 @@ gpui_kit_assets::icon_assets!(
         ReplaceAll,
         Columns2,
         Play,
+        Server,
         Trash,
         CircleX,
         TriangleAlert,

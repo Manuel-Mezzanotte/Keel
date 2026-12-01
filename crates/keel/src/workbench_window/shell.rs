@@ -2897,6 +2897,7 @@ impl Render for Workbench {
         let root = self.customize_actions(root, cx);
         let root = self.agent_tab_actions(root, cx);
         let root = self.web_preview_actions(root, cx);
+        let root = self.dev_server_actions(root, cx);
         let root = self.editing_actions(root, cx);
         let root = self.find_actions(root, cx);
         let root = self.notice_actions(root, cx);
