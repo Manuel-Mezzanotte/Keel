@@ -38,7 +38,7 @@ con un quarto della memoria di VS Code e le stesse scorciatoie.
 
 <br>
 
-https://github.com/user-attachments/assets/903bb763-64ab-4a1d-bf31-f65ba72a373c
+https://github.com/user-attachments/assets/afcff98b-b87b-4f54-a7fe-73f1194c9e02
 
 > [!NOTE]
 > **Keel è in anteprima.** Si scarica da [keel.mezzalab.eu](https://keel.mezzalab.eu) e si aggiorna da solo. Cosa cambia in ogni versione è in [CHANGELOG.it.md](CHANGELOG.it.md).

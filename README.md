@@ -38,7 +38,7 @@ with a quarter of VS Code's memory and the same shortcuts.
 
 <br>
 
-https://github.com/user-attachments/assets/903bb763-64ab-4a1d-bf31-f65ba72a373c
+https://github.com/user-attachments/assets/afcff98b-b87b-4f54-a7fe-73f1194c9e02
 
 > [!NOTE]
 > **Keel is in pre-release.** It downloads from [keel.mezzalab.eu](https://keel.mezzalab.eu) and updates itself. What changes in each version is in [CHANGELOG.md](CHANGELOG.md).
