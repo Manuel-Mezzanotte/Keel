@@ -117,7 +117,7 @@ Your project's page opens in a tab beside the code. Pick a piece of it with <kbd
 
 Breakpoints with conditions and log messages, variables, watched expressions, the call stack, values beside the code and a console, with the adapters VS Code uses and your own `launch.json`.
 
-<p align="center"><img src="assets/readme/debug.webp" alt="A Python program stopped at a breakpoint, with its variables and the values beside the code" width="92%"></p>
+<p align="center"><img src="assets/readme/debug.webp" alt="A Rust program stopped at a breakpoint, with its variables and the values beside the code" width="92%"></p>
 
 ### All of Git
 
@@ -345,6 +345,7 @@ flowchart LR
 cargo test --workspace                     # 672 tests, with no window on screen
 cargo clippy --workspace --all-targets     # no warnings
 scripts/snapshots.sh <folder>              # the window drawn off screen, as PNG
+scripts/readme-shots.sh                    # the README's pictures, drawn by Keel on a demo project
 scripts/third-party-licenses.py            # the licence notices, after changing dependencies
 ```
 

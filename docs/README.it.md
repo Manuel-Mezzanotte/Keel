@@ -117,7 +117,7 @@ La pagina del tuo progetto si apre in una scheda accanto al codice. Scegline un 
 
 Punti di interruzione con condizioni e messaggi, variabili, espressioni, stack di chiamate, valori accanto al codice e una console, con gli adattatori di VS Code e il tuo `launch.json`.
 
-<p align="center"><img src="../assets/readme/debug.webp" alt="Un programma Python fermo a un punto di interruzione, con le variabili e i valori accanto al codice" width="92%"></p>
+<p align="center"><img src="../assets/readme/debug.webp" alt="Un programma Rust fermo a un punto di interruzione, con le variabili e i valori accanto al codice" width="92%"></p>
 
 ### Git, tutto
 
@@ -345,6 +345,7 @@ flowchart LR
 cargo test --workspace                     # 672 test, senza finestre sullo schermo
 cargo clippy --workspace --all-targets     # nessun avviso
 scripts/snapshots.sh <cartella>            # la finestra disegnata fuori dallo schermo, in PNG
+scripts/readme-shots.sh                    # le immagini del README, disegnate da Keel su un progetto di prova
 scripts/third-party-licenses.py            # gli avvisi delle licenze, dopo aver cambiato le dipendenze
 ```
 
